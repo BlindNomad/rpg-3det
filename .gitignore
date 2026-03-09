@@ -1,0 +1,13 @@
+# Dependências do Node
+node_modules/
+
+# Banco de Dados (MUITO IMPORTANTE IGNORAR)
+rpg.db
+rpg.db-journal
+
+# Imagens geradas pelas IAs
+public/images/
+
+# Arquivos de log do sistema e do PM2
+*.log
+.DS_Store

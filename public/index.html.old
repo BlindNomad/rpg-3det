@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tormenta 3D&T Alpha - RPG Online</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = { theme: { extend: { colors: { rpg: { dark: '#121214', panel: '#1e1e24', primary: '#d92525' } } } } }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #1e1e24; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
+        .bg-pattern { background-image: url('data:image/svg+xml,%3Csvg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="%23ffffff" fill-opacity="0.03" fill-rule="evenodd"%3E%3Ccircle cx="3" cy="3" r="3"/%3E%3C/g%3E%3C/svg%3E'); }
+        .dots-anim::after { content: '.'; animation: dots 1.5s steps(5, end) infinite; }
+        @keyframes dots { 0%, 20% { content: '.'; } 40% { content: '..'; } 60% { content: '...'; } 80%, 100% { content: ''; } }
+    </style>
+</head>
+<body class="bg-rpg-dark text-gray-200 h-screen font-sans bg-pattern flex items-center justify-center relative overflow-hidden">
+
+    <div id="global-tooltip" class="hidden fixed z-50 bg-gray-900 border border-gray-600 text-gray-200 text-sm p-4 rounded-lg shadow-2xl max-w-sm pointer-events-none transition-opacity"></div>
+
+    <!-- TELA 1: LOGIN -->
+    <div id="view-auth" class="bg-rpg-panel p-8 rounded-lg shadow-2xl border border-gray-800 w-96 text-center">
+        <h1 class="text-3xl font-black text-white uppercase tracking-wider mb-2 text-rpg-primary"><i class="fa-solid fa-dragon"></i> Tormenta Alpha</h1>
+        <p class="text-sm text-gray-400 mb-6">Identifique-se para acessar a taverna</p>
+        <input type="text" id="auth-user" placeholder="Usuário" class="w-full bg-gray-900 text-white rounded border border-gray-700 p-3 mb-3 outline-none focus:border-rpg-primary">
+        <input type="password" id="auth-pass" placeholder="Senha" class="w-full bg-gray-900 text-white rounded border border-gray-700 p-3 mb-4 outline-none focus:border-rpg-primary">
+        <div class="flex gap-2">
+            <button onclick="login()" class="flex-1 bg-gray-700 hover:bg-gray-600 font-bold py-3 px-4 rounded text-white transition">Entrar</button>
+            <button onclick="register()" class="flex-1 bg-rpg-primary hover:bg-red-600 font-bold py-3 px-4 rounded text-white transition">Cadastrar</button>
+        </div>
+        <p id="auth-msg" class="text-red-400 text-sm mt-3 h-4"></p>
+    </div>
+
+    <!-- TELA 2: LISTA DE PERSONAGENS E CRIAÇÃO -->
+    <div id="view-chars" class="hidden w-full max-w-6xl h-[90vh] flex flex-col p-4">
+        <div class="flex justify-between items-center mb-4 border-b border-gray-800 pb-2">
+            <h2 class="text-3xl font-black text-white uppercase"><i class="fa-solid fa-users text-rpg-primary mr-2"></i> Meus Aventureiros</h2>
+            <button onclick="logout()" class="text-gray-400 hover:text-white"><i class="fa-solid fa-right-from-bracket"></i> Sair</button>
+        </div>
+        
+        <div class="flex gap-6 h-full overflow-hidden">
+            <div class="w-1/4 bg-rpg-panel border border-gray-800 rounded-lg p-4 overflow-y-auto" id="char-list"></div>
+            
+            <div class="w-3/4 bg-rpg-panel border border-gray-800 rounded-lg p-6 flex flex-col overflow-y-auto relative">
+                <div class="flex justify-between items-end mb-4 border-b border-gray-700 pb-2">
+                    <h3 class="text-xl font-bold text-rpg-primary uppercase">Forjar Novo Personagem</h3>
+                    <span id="points-display" class="text-sm text-green-400 font-bold bg-gray-900 px-3 py-1 rounded border border-gray-700 transition-colors">Pontos Disponíveis: 5</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-6">
+                    <div>
+                        <label class="text-xs text-gray-400 uppercase font-bold">Nome do Herói</label>
+                        <input type="text" id="new-name" placeholder="Ex: Kallyan, O Implacável" class="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white mb-4 focus:border-rpg-primary outline-none">
+                        
+                        <label class="text-xs text-gray-400 uppercase font-bold mb-1 block">Atributos (Custam 1 Ponto cada)</label>
+                        <div class="grid grid-cols-5 gap-2 mb-4 bg-gray-900 p-3 rounded border border-gray-800">
+                            <div class="text-center"><label class="text-xs text-gray-400 block mb-1 cursor-help border-b border-gray-600 border-dashed inline-block" onmouseenter="showTooltip(event, 'Força (F)', 'Mede o poder muscular, físico e o dano em combates corpo-a-corpo.')" onmouseleave="hideTooltip()" onmousemove="moveTooltip(event)">F</label><input type="number" id="new-f" value="0" min="0" oninput="updatePoints()" class="w-full bg-gray-800 border border-gray-700 rounded text-center text-white py-1 outline-none"></div>
+                            <div class="text-center"><label class="text-xs text-gray-400 block mb-1 cursor-help border-b border-gray-600 border-dashed inline-block" onmouseenter="showTooltip(event, 'Habilidade (H)', 'Mede a agilidade, destreza, velocidade, esquiva e precisão.')" onmouseleave="hideTooltip()" onmousemove="moveTooltip(event)">H</label><input type="number" id="new-h" value="0" min="0" oninput="updatePoints()" class="w-full bg-gray-800 border border-gray-700 rounded text-center text-white py-1 outline-none"></div>
+                            <div class="text-center"><label class="text-xs text-gray-400 block mb-1 cursor-help border-b border-gray-600 border-dashed inline-block" onmouseenter="showTooltip(event, 'Resistência (R)', 'Mede a saúde e vigor. Define seus Pontos de Vida (PV) e Magia (PM) totais.')" onmouseleave="hideTooltip()" onmousemove="moveTooltip(event)">R</label><input type="number" id="new-r" value="0" min="0" oninput="updatePoints()" class="w-full bg-gray-800 border border-gray-700 rounded text-center text-white py-1 outline-none"></div>
+                            <div class="text-center"><label class="text-xs text-gray-400 block mb-1 cursor-help border-b border-gray-600 border-dashed inline-block" onmouseenter="showTooltip(event, 'Armadura (A)', 'Mede sua defesa, proteção corporal e capacidade de absorver danos.')" onmouseleave="hideTooltip()" onmousemove="moveTooltip(event)">A</label><input type="number" id="new-a" value="0" min="0" oninput="updatePoints()" class="w-full bg-gray-800 border border-gray-700 rounded text-center text-white py-1 outline-none"></div>
+                            <div class="text-center"><label class="text-xs text-gray-400 block mb-1 cursor-help border-b border-gray-600 border-dashed inline-block" onmouseenter="showTooltip(event, 'Poder de Fogo (PdF)', 'Mede sua pontaria e dano de ataques à distância.')" onmouseleave="hideTooltip()" onmousemove="moveTooltip(event)">PdF</label><input type="number" id="new-pdf" value="0" min="0" oninput="updatePoints()" class="w-full bg-gray-800 border border-gray-700 rounded text-center text-white py-1 outline-none"></div>
+                        </div>
+
+                        <label class="text-xs text-gray-400 uppercase font-bold mb-1 block">Biografia / Lore</label>
+                        <textarea id="new-bio" rows="6" placeholder="De onde veio? Quais seus objetivos no mundo de Tormenta?" class="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm resize-none focus:border-rpg-primary outline-none"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="text-xs text-green-500 uppercase font-bold mb-1 block">Vantagens (Gastam Pontos)</label>
+                        <div id="lista-vantagens" class="h-40 overflow-y-auto bg-gray-900 border border-gray-800 rounded p-3 mb-4 space-y-2"></div>
+
+                        <label class="text-xs text-red-500 uppercase font-bold mb-1 block">Desvantagens (Devolvem Pontos)</label>
+                        <div id="lista-desvantagens" class="h-40 overflow-y-auto bg-gray-900 border border-gray-800 rounded p-3 space-y-2"></div>
+                    </div>
+                </div>
+
+                <button onclick="createCharacter()" class="bg-green-600 hover:bg-green-500 font-bold py-4 px-4 rounded text-white w-full mt-6 shadow-lg uppercase tracking-widest transition">Finalizar e Jogar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA 3: SALÃO DE CAMPANHAS E LORES -->
+    <div id="view-hub" class="hidden w-full max-w-5xl h-[80vh] flex flex-col p-6 bg-rpg-panel border border-gray-800 rounded shadow-2xl">
+        <div class="flex justify-between items-center mb-6 border-b border-gray-700 pb-4">
+            <div>
+                <button onclick="voltarParaSelecao()" class="text-gray-400 hover:text-white text-sm mb-1"><i class="fa-solid fa-arrow-left"></i> Trocar Personagem</button>
+                <h2 class="text-3xl font-black text-white uppercase" id="hub-char-name">O Herói</h2>
+            </div>
+            <i class="fa-solid fa-map-location-dot text-4xl text-rpg-primary"></i>
+        </div>
+        
+        <div class="flex gap-8 flex-1 overflow-hidden">
+            <div class="flex-1">
+                <h3 class="text-lg font-bold text-gray-300 mb-4 border-b border-gray-700 pb-2"><i class="fa-solid fa-book-open text-gray-500 mr-2"></i> Jornadas em Andamento</h3>
+                <div id="hub-stories-list" class="space-y-3 overflow-y-auto max-h-[50vh] pr-2"></div>
+            </div>
+
+            <div class="w-[500px] bg-gray-900 border border-gray-800 rounded-lg p-6 shadow-xl relative flex flex-col">
+                <div class="absolute top-0 left-0 w-full h-1 bg-rpg-primary"></div>
+                <h3 class="text-xl font-bold text-white mb-4"><i class="fa-solid fa-scroll text-rpg-primary mr-2"></i> Iniciar Nova Campanha</h3>
+                
+                <input type="text" id="new-story-title" placeholder="Nome da Jornada" class="w-full bg-gray-800 border border-gray-700 rounded p-3 text-white mb-4 outline-none focus:border-rpg-primary">
+
+                <div class="flex gap-1 mb-4 bg-gray-800 p-1 rounded border border-gray-700">
+                    <button id="tab-btn-select" onclick="switchLoreTab('select')" class="flex-1 bg-gray-600 text-white text-xs font-bold py-2 rounded transition">Escolher Cenário</button>
+                    <button id="tab-btn-create" onclick="switchLoreTab('create')" class="flex-1 text-gray-400 hover:text-white text-xs font-bold py-2 rounded transition">Criar Meu Cenário</button>
+                </div>
+
+                <div id="lore-tab-select" class="flex-1 flex flex-col">
+                    <div class="flex gap-2 mb-3">
+                        <div class="w-1/2">
+                            <label class="text-[10px] text-gray-400 uppercase font-bold block mb-1">Autor</label>
+                            <select id="lore-author" class="w-full bg-gray-800 border border-gray-700 rounded p-2 text-sm text-white outline-none cursor-pointer" onchange="updateLoreDropdown()"></select>
+                        </div>
+                        <div class="w-1/2">
+                            <label class="text-[10px] text-gray-400 uppercase font-bold block mb-1">Cenário</label>
+                            <select id="lore-select" class="w-full bg-gray-800 border border-gray-700 rounded p-2 text-sm text-white outline-none cursor-pointer" onchange="previewLore()"></select>
+                        </div>
+                    </div>
+                    <div id="lore-preview" class="flex-1 bg-gray-800 p-3 rounded text-sm text-gray-300 italic mb-4 border-l-4 border-rpg-primary overflow-y-auto max-h-[150px]"></div>
+                    <button onclick="startNewStory()" class="bg-rpg-primary hover:bg-red-600 font-bold py-3 rounded text-white w-full uppercase shadow-lg transition mt-auto">Adentrar na História</button>
+                </div>
+
+                <div id="lore-tab-create" class="hidden flex-1 flex flex-col">
+                    <label class="text-[10px] text-gray-400 uppercase font-bold block mb-1">Título do Cenário</label>
+                    <input type="text" id="custom-lore-title" class="w-full bg-gray-800 border border-gray-700 rounded p-2 text-sm text-white mb-3 outline-none">
+                    <label class="text-[10px] text-gray-400 uppercase font-bold block mb-1">Descrição</label>
+                    <textarea id="custom-lore-desc" rows="4" class="w-full bg-gray-800 border border-gray-700 rounded p-2 text-sm text-white mb-3 outline-none resize-none"></textarea>
+                    <label class="flex items-center space-x-2 text-sm text-gray-300 cursor-pointer mb-4"><input type="checkbox" id="custom-lore-public" class="accent-rpg-primary w-4 h-4"><span>Tornar Público (Comunidade)</span></label>
+                    <button onclick="saveCustomLore()" class="bg-blue-600 hover:bg-blue-500 font-bold py-3 rounded text-white w-full uppercase shadow-lg transition mt-auto">Salvar no Banco</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA 4: O JOGO (MESA) -->
+    <div id="view-game" class="hidden w-full h-full flex">
+        <aside class="w-80 bg-rpg-panel border-r border-gray-800 flex flex-col h-full shadow-2xl z-10 p-6 overflow-y-auto">
+            <button onclick="voltarParaHub()" class="text-gray-400 hover:text-white mb-4 text-left text-sm"><i class="fa-solid fa-arrow-left"></i> Sair da Mesa</button>
+            <h1 class="text-xl font-black text-white uppercase mb-1" id="game-char-name">-</h1>
+            <p class="text-xs text-rpg-primary font-bold mb-4 italic truncate" id="game-story-title">Campanha</p>
+            
+            <div class="flex gap-2 mb-4 text-center">
+                <div class="flex-1 bg-gray-900 p-2 rounded border border-red-900/50"><span class="text-red-500 font-bold text-xl" id="game-pv">0</span><div class="text-[10px] text-gray-500">PV</div></div>
+                <div class="flex-1 bg-gray-900 p-2 rounded border border-blue-900/50"><span class="text-blue-500 font-bold text-xl" id="game-pm">0</span><div class="text-[10px] text-gray-500">PM</div></div>
+                <div class="flex-1 bg-gray-900 p-2 rounded border border-yellow-900/50"><span class="text-yellow-500 font-bold text-xl" id="game-pe">0</span><div class="text-[10px] text-gray-500">PE</div></div>
+            </div>
+
+            <div class="grid grid-cols-5 gap-1 text-center mb-4">
+                <div class="bg-gray-800 rounded p-1 cursor-help" onmouseenter="showTooltip(event, 'Força', 'Dano físico.')" onmouseleave="hideTooltip()"><span class="text-white font-bold" id="game-f">0</span><div class="text-[10px] text-gray-400">F</div></div>
+                <div class="bg-gray-800 rounded p-1 cursor-help" onmouseenter="showTooltip(event, 'Habilidade', 'Agilidade.')" onmouseleave="hideTooltip()"><span class="text-white font-bold" id="game-h">0</span><div class="text-[10px] text-gray-400">H</div></div>
+                <div class="bg-gray-800 rounded p-1 cursor-help" onmouseenter="showTooltip(event, 'Resistência', 'Saúde e base PV.')" onmouseleave="hideTooltip()"><span class="text-white font-bold" id="game-r">0</span><div class="text-[10px] text-gray-400">R</div></div>
+                <div class="bg-gray-800 rounded p-1 cursor-help" onmouseenter="showTooltip(event, 'Armadura', 'Defesa.')" onmouseleave="hideTooltip()"><span class="text-white font-bold" id="game-a">0</span><div class="text-[10px] text-gray-400">A</div></div>
+                <div class="bg-gray-800 rounded p-1 cursor-help" onmouseenter="showTooltip(event, 'Poder de Fogo', 'Ataques a distância.')" onmouseleave="hideTooltip()"><span class="text-white font-bold" id="game-pdf">0</span><div class="text-[10px] text-gray-400">PdF</div></div>
+            </div>
+            
+            <div class="bg-gray-900/50 p-2 mb-2 rounded border border-gray-800"><p class="text-xs text-green-400 font-bold mb-1">Vantagens</p><p class="text-xs text-gray-300 leading-tight" id="game-vant"></p></div>
+            <div class="bg-gray-900/50 p-2 mb-2 rounded border border-gray-800"><p class="text-xs text-red-400 font-bold mb-1">Desvantagens</p><p class="text-xs text-gray-300 leading-tight" id="game-desv"></p></div>
+        </aside>
+
+        <main class="flex-1 flex flex-col relative">
+            <header class="h-16 bg-rpg-panel border-b border-gray-800 flex flex-col justify-center px-6 relative">
+                <div class="flex justify-between items-center w-full mb-1">
+                    <span class="text-xs text-gray-400"><i class="fa-solid fa-robot text-rpg-primary mr-1"></i> Mestre IA: Llama 3.2</span>
+                    <span class="text-[10px] text-gray-500 font-mono" id="context-text" onmouseenter="showTooltip(event, 'Memória Curta', 'A cada 12 mensagens a IA comprime a memória para evitar lentidão. E você ganha +1 PE!')" onmouseleave="hideTooltip()">Memória: 0/12</span>
+                </div>
+                <div class="w-full bg-gray-900 h-1.5 mt-1 rounded-full overflow-hidden border border-gray-800 shadow-inner">
+                    <div id="context-bar" class="bg-rpg-primary h-full transition-all duration-1000 ease-in-out relative" style="width: 0%"></div>
+                </div>
+            </header>
+
+            <div id="chat" class="flex-1 overflow-y-auto p-6 space-y-4 pb-32"></div>
+            
+            <div id="thinking-indicator" class="hidden px-6 pb-2">
+                <div class="bg-gray-800/50 text-gray-400 text-[10px] inline-block px-3 py-1 rounded-full border border-gray-700">
+                    <i class="fa-solid fa-feather-pointed mr-2"></i>O Mestre está escrevendo<span class="dots-anim"></span>
+                </div>
+            </div>
+
+            <footer class="bg-rpg-panel border-t border-gray-800 p-4 absolute bottom-0 w-full">
+                <div class="flex gap-2 mb-2">
+                    <button onclick="usarCura()" class="bg-green-600/20 text-green-400 border border-green-600/50 text-xs py-1 px-2 rounded hover:bg-green-600/40 transition"><i class="fa-solid fa-heart mr-1"></i> Curar 5PV (-1PE)</button>
+                    <label class="cursor-pointer bg-blue-900/20 text-blue-400 border border-blue-900/50 text-xs py-1 px-2 rounded hover:bg-blue-900/40 transition"><input type="checkbox" id="chk-especial" class="mr-1 accent-blue-500"><i class="fa-solid fa-fire mr-1"></i> Ataque Especial (-1PM)</label>
+                    <label class="cursor-pointer bg-yellow-900/20 text-yellow-400 border border-yellow-900/50 text-xs py-1 px-2 rounded hover:bg-yellow-900/40 transition"><input type="checkbox" id="chk-critico" class="mr-1 accent-yellow-500"><i class="fa-solid fa-dice-d20 mr-1"></i> Acerto Crítico (-1PE)</label>
+                </div>
+                <div class="flex gap-2">
+                    <input type="text" id="userAction" placeholder="Narre a sua ação..." class="flex-1 bg-gray-900 text-white rounded-lg border border-gray-700 p-3 outline-none focus:border-rpg-primary shadow-inner" onkeypress="if(event.key === 'Enter') enviarAcao()">
+                    <button id="btn-enviar" onclick="enviarAcao()" class="bg-rpg-primary hover:bg-red-600 text-white font-bold py-3 px-8 rounded-lg transition shadow-lg shadow-red-900/20 w-32 flex items-center justify-center">AGIR</button>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <!-- SCRIPTS CORE -->
+    <script>
+        let currentUser = null, currentChar = null, currentStory = null, regrasGlobais = { vantagens: {}, desvantagens: {} }, loresGlobais = { system: [], mine: [], community: {} }; 
+
+        function showView(viewId) {
+            ['view-auth', 'view-chars', 'view-hub', 'view-game'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            if(viewId !== 'view-auth') document.body.classList.remove('items-center', 'justify-center');
+            else document.body.classList.add('items-center', 'justify-center');
+            document.getElementById(viewId).classList.remove('hidden');
+        }
+
+        async function api(url, data) {
+            const res = await fetch(url, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+            return await res.json();
+        }
+
+        function showTooltip(e, titulo, descricao) { 
+            const tt = document.getElementById('global-tooltip'); 
+            tt.innerHTML = `<b class="text-white block mb-1">${titulo}</b><span class="text-gray-400">${descricao}</span>`; 
+            tt.classList.remove('hidden'); tt.style.left = (e.pageX + 15) + 'px'; tt.style.top = (e.pageY + 15) + 'px'; 
+        }
+        function hideTooltip() { document.getElementById('global-tooltip').classList.add('hidden'); }
+        function moveTooltip(e) { 
+            const tt = document.getElementById('global-tooltip'); tt.style.left = (e.pageX + 15) + 'px'; tt.style.top = (e.pageY + 15) + 'px'; 
+        }
+
+        function updatePoints() {
+            let total = 5;
+            ['new-f','new-h','new-r','new-a','new-pdf'].forEach(id => total -= (parseInt(document.getElementById(id).value)||0));
+            document.querySelectorAll('.vantagem-chk:checked').forEach(cb => total -= regrasGlobais.vantagens[cb.value].custo);
+            document.querySelectorAll('.desvantagem-chk:checked').forEach(cb => total -= regrasGlobais.desvantagens[cb.value].custo);
+            
+            const display = document.getElementById('points-display'); 
+            display.innerText = `Pontos Disponíveis: ${total}`;
+            if (total < 0) display.className = "text-sm text-red-500 font-bold bg-gray-900 px-3 py-1 rounded border border-red-900 transition-colors";
+            else if (total === 0) display.className = "text-sm text-gray-400 font-bold bg-gray-900 px-3 py-1 rounded border border-gray-700 transition-colors";
+            else display.className = "text-sm text-green-400 font-bold bg-gray-900 px-3 py-1 rounded border border-gray-700 transition-colors";
+            return total;
+        }
+
+        async function login() { 
+            const res = await api('/api/auth/login', { username: document.getElementById('auth-user').value, password: document.getElementById('auth-pass').value }); 
+            if (res.success) { currentUser = res.user; initSystem(); } 
+            else document.getElementById('auth-msg').innerText = res.error; 
+        }
+        async function register() { 
+            const res = await api('/api/auth/register', { username: document.getElementById('auth-user').value, password: document.getElementById('auth-pass').value }); 
+            if (res.success) { currentUser = { id: res.user_id, username: res.username }; initSystem(); } 
+            else document.getElementById('auth-msg').innerText = res.error; 
+        }
+        function logout() { currentUser = null; showView('view-auth'); }
+
+        async function initSystem() {
+            const rRes = await fetch('/api/rules/traits'); 
+            regrasGlobais = await rRes.json();
+            
+            const divV = document.getElementById('lista-vantagens'); const divD = document.getElementById('lista-desvantagens'); 
+            divV.innerHTML = ''; divD.innerHTML = '';
+            
+            for (const [nome, r] of Object.entries(regrasGlobais.vantagens)) { 
+                const descSegura = r.descricao.replace(/'/g, "\\'");
+                divV.innerHTML += `
+                <div class="flex items-center justify-between space-x-2 text-sm text-gray-300 p-1 hover:bg-gray-800 rounded">
+                    <label class="cursor-pointer flex-1 flex items-center">
+                        <input type="checkbox" value="${nome}" class="vantagem-chk accent-green-500 mr-2" onchange="updatePoints()"> 
+                        <span>${nome} <span class="text-green-500 text-xs">(${r.custo} pt)</span></span>
+                    </label>
+                    <i class="fa-solid fa-circle-question text-gray-500 cursor-help" onmouseenter="showTooltip(event, '${nome}', '${descSegura}')" onmouseleave="hideTooltip()" onmousemove="moveTooltip(event)"></i>
+                </div>`; 
+            }
+            for (const [nome, r] of Object.entries(regrasGlobais.desvantagens)) { 
+                const descSegura = r.descricao.replace(/'/g, "\\'");
+                divD.innerHTML += `
+                <div class="flex items-center justify-between space-x-2 text-sm text-gray-300 p-1 hover:bg-gray-800 rounded">
+                    <label class="cursor-pointer flex-1 flex items-center">
+                        <input type="checkbox" value="${nome}" class="desvantagem-chk accent-red-500 mr-2" onchange="updatePoints()"> 
+                        <span>${nome} <span class="text-red-500 text-xs">(${r.custo} pt)</span></span>
+                    </label>
+                    <i class="fa-solid fa-circle-question text-gray-500 cursor-help" onmouseenter="showTooltip(event, '${nome}', '${descSegura}')" onmouseleave="hideTooltip()" onmousemove="moveTooltip(event)"></i>
+                </div>`; 
+            }
+            loadCharacters();
+        }
+
+        async function loadCharacters() {
+            showView('view-chars'); updatePoints();
+            const res = await fetch(`/api/users/${currentUser.id}/characters`); const chars = await res.json();
+            const list = document.getElementById('char-list');
+            list.innerHTML = chars.length === 0 ? '<p class="text-gray-500 text-center mt-10">Nenhum herói forjado.</p>' : '';
+            chars.forEach(c => { 
+                list.innerHTML += `<div class="bg-gray-800 p-4 rounded mb-3 border border-gray-700 hover:border-rpg-primary cursor-pointer transition shadow-md" onclick="openHub(${c.id})"><h4 class="text-lg font-bold text-white uppercase">${c.name}</h4><p class="text-xs text-gray-400 mt-1">F${c.forca} H${c.habilidade} R${c.resistencia} A${c.armadura} PdF${c.poder_de_fogo}</p></div>`; 
+            });
+        }
+        
+        async function createCharacter() {
+            if(updatePoints() < 0) return alert("❌ Operação Negada: Gastou mais de 5 pontos.");
+            const bioData = document.getElementById('new-bio').value.trim(); 
+            if(!bioData) { document.getElementById('new-bio').focus(); return alert("❌ Operação Negada: Biografia vazia."); }
+            
+            const data = { 
+                user_id: currentUser.id, name: document.getElementById('new-name').value, 
+                forca: parseInt(document.getElementById('new-f').value)||0, habilidade: parseInt(document.getElementById('new-h').value)||0, resistencia: parseInt(document.getElementById('new-r').value)||0, armadura: parseInt(document.getElementById('new-a').value)||0, poder_de_fogo: parseInt(document.getElementById('new-pdf').value)||0, 
+                biografia: bioData, vantagens: Array.from(document.querySelectorAll('.vantagem-chk:checked')).map(cb => cb.value).join(', '), desvantagens: Array.from(document.querySelectorAll('.desvantagem-chk:checked')).map(cb => cb.value).join(', ') 
+            };
+            
+            if(!data.name) return alert("❌ O herói precisa de um nome!");
+            const res = await api('/api/characters', data); 
+            if (res.success) openHub(res.character_id);
+        }
+        function voltarParaSelecao() { loadCharacters(); }
+
+        // HUB E LORES
+        async function openHub(charId) {
+            showView('view-hub');
+            const res = await fetch(`/api/character/${charId}`); currentChar = await res.json();
+            document.getElementById('hub-char-name').innerText = currentChar.name;
+            const sRes = await fetch(`/api/characters/${charId}/stories`); const stories = await sRes.json();
+            const list = document.getElementById('hub-stories-list');
+            list.innerHTML = stories.length === 0 ? '<p class="text-gray-500 text-sm italic">Este herói ainda não possui jornadas registradas.</p>' : '';
+            stories.forEach(s => { 
+                list.innerHTML += `<div class="bg-gray-800 p-4 rounded border border-gray-700 hover:border-rpg-primary cursor-pointer flex justify-between items-center transition mb-2" onclick="continueStory(${s.id}, '${s.title}')"><div><h4 class="text-md font-bold text-white">${s.title}</h4></div><button class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1 rounded text-xs font-bold transition">Retornar <i class="fa-solid fa-play ml-1"></i></button></div>`; 
+            });
+            await fetchLoresDatabase(); switchLoreTab('select');
+        }
+
+        function switchLoreTab(tab) {
+            document.getElementById('lore-tab-select').classList.toggle('hidden', tab !== 'select');
+            document.getElementById('lore-tab-create').classList.toggle('hidden', tab !== 'create');
+            document.getElementById('tab-btn-select').className = tab === 'select' ? 'flex-1 bg-gray-600 text-white text-xs font-bold py-2 rounded transition' : 'flex-1 text-gray-400 hover:text-white text-xs font-bold py-2 rounded transition';
+            document.getElementById('tab-btn-create').className = tab === 'create' ? 'flex-1 bg-gray-600 text-white text-xs font-bold py-2 rounded transition' : 'flex-1 text-gray-400 hover:text-white text-xs font-bold py-2 rounded transition';
+        }
+
+        async function fetchLoresDatabase() {
+            const res = await fetch(`/api/lores/${currentUser.id}`); loresGlobais = await res.json();
+            const authorSelect = document.getElementById('lore-author');
+            authorSelect.innerHTML = `<option value="system">Padrão do Sistema</option><option value="mine">Meus Cenários</option>`;
+            for (const user in loresGlobais.community) authorSelect.innerHTML += `<option value="comm_${user}">Comunidade: ${user}</option>`;
+            updateLoreDropdown();
+        }
+
+        function updateLoreDropdown() {
+            const author = document.getElementById('lore-author').value; const select = document.getElementById('lore-select'); select.innerHTML = '';
+            let arrayLores = (author === 'system') ? loresGlobais.system : (author === 'mine' ? loresGlobais.mine : loresGlobais.community[author.replace('comm_', '')] || []);
+            if(arrayLores.length === 0) select.innerHTML = '<option value="">Nenhum cenário encontrado</option>';
+            else arrayLores.forEach(l => select.innerHTML += `<option value="${l.id}">${l.title}</option>`);
+            previewLore();
+        }
+
+        function previewLore() {
+            const author = document.getElementById('lore-author').value; const loreId = document.getElementById('lore-select').value;
+            let arrayLores = (author === 'system') ? loresGlobais.system : (author === 'mine' ? loresGlobais.mine : loresGlobais.community[author.replace('comm_', '')] || []);
+            const lore = arrayLores.find(l => l.id == loreId);
+            document.getElementById('lore-preview').innerHTML = lore ? `<b class="block text-white mb-1">${lore.title}</b> ${lore.description}` : 'Selecione um cenário para ler a descrição.';
+        }
+
+        async function saveCustomLore() {
+            const title = document.getElementById('custom-lore-title').value.trim(); const desc = document.getElementById('custom-lore-desc').value.trim();
+            if(!title || !desc) return alert("Preencha título e descrição do seu cenário!");
+            const res = await api('/api/lores', { user_id: currentUser.id, title, description: desc, is_public: document.getElementById('custom-lore-public').checked });
+            if(res.success) {
+                alert("Cenário salvo com sucesso!");
+                document.getElementById('custom-lore-title').value = ''; document.getElementById('custom-lore-desc').value = '';
+                await fetchLoresDatabase(); document.getElementById('lore-author').value = 'mine'; updateLoreDropdown(); switchLoreTab('select');
+            }
+        }
+
+        async function startNewStory() {
+            const title = document.getElementById('new-story-title').value.trim(); if(!title) return alert("Dê um título para sua jornada!");
+            const author = document.getElementById('lore-author').value; const loreId = document.getElementById('lore-select').value;
+            let arrayLores = (author === 'system') ? loresGlobais.system : (author === 'mine' ? loresGlobais.mine : loresGlobais.community[author.replace('comm_', '')] || []);
+            const loreObj = arrayLores.find(l => l.id == loreId);
+            if(!loreObj) return alert("Selecione um cenário válido!");
+            const res = await api('/api/stories', { character_id: currentChar.id, title: title, lore_inicial: loreObj.description });
+            if(res.success) continueStory(res.story_id, title);
+        }
+        function voltarParaHub() { openHub(currentChar.id); }
+
+        // MESA DE JOGO
+        async function updateContextBar() {
+            if(!currentStory) return;
+            const res = await fetch(`/api/story/${currentStory}/context-status`);
+            const status = await res.json();
+            
+            const bar = document.getElementById('context-bar');
+            const txt = document.getElementById('context-text');
+            
+            bar.style.width = status.percentage + '%';
+            if(status.percentage >= 80) bar.className = "bg-yellow-500 h-full transition-all duration-1000 ease-in-out relative shadow-[0_0_10px_rgba(234,179,8,0.8)]";
+            else bar.className = "bg-rpg-primary h-full transition-all duration-1000 ease-in-out relative shadow-[0_0_10px_rgba(217,37,37,0.8)]";
+            
+            if(status.cycle === 0 && status.total > 0) {
+                txt.innerHTML = '<i class="fa-solid fa-compress text-green-400 mr-1"></i> Memória Comprimida! (+1 PE)';
+                bar.style.width = '100%';
+                setTimeout(() => bar.style.width = '0%', 2000); 
+            } else {
+                txt.innerText = `Memória: ${status.cycle}/12`;
+            }
+        }
+
+        async function continueStory(storyId, storyTitle) {
+            currentStory = storyId; showView('view-game'); document.getElementById('chat').innerHTML = ''; document.getElementById('game-story-title').innerText = storyTitle;
+            updateGameFicha();
+            updateContextBar();
+            const chatRes = await fetch(`/api/story/${currentStory}/chat`); const history = await chatRes.json();
+            if (history.length === 0) printChat('system', 'A Crônica começa. Descreva como o herói surge nesse mundo.');
+            else history.forEach(msg => printChat(msg.role, msg.content, msg.dice_result));
+        }
+        
+        async function updateGameFicha() {
+            const res = await fetch(`/api/character/${currentChar.id}`); const c = await res.json();
+            document.getElementById('game-char-name').innerText = c.name; document.getElementById('game-pv').innerText = c.pontos_vida; document.getElementById('game-pm').innerText = c.pontos_magia; document.getElementById('game-pe').innerText = c.pontos_experiencia;
+            document.getElementById('game-f').innerText = c.forca; document.getElementById('game-h').innerText = c.habilidade; document.getElementById('game-r').innerText = c.resistencia; document.getElementById('game-a').innerText = c.armadura; document.getElementById('game-pdf').innerText = c.poder_de_fogo;
+            document.getElementById('game-vant').innerText = c.vantagens || 'Nenhuma'; document.getElementById('game-desv').innerText = c.desvantagens || 'Nenhuma';
+        }
+        
+        function printChat(role, text, diceInfo = null) {
+            const chat = document.getElementById('chat');
+            let formattedText = text.replace(/\*\*(.*?)\*\*/g, '<b class="text-white">$1</b>').replace(/\n/g, '<br>');
+            if (role === 'system') chat.innerHTML += `<div class="text-center my-3"><span class="bg-gray-800 text-gray-400 text-xs px-3 py-1 rounded-full border border-gray-700">${text}</span></div>`;
+            else if (role === 'user') chat.innerHTML += `<div class="flex justify-end my-3"><div class="bg-gray-800 border-l-4 border-blue-500 p-3 rounded-lg rounded-tr-none text-blue-100 max-w-[80%] shadow">${text}</div></div>`;
+            else {
+                let diceHtml = diceInfo ? `<div class="text-xs text-gray-500 mb-2 border-b border-gray-800 pb-1"><i class="fa-solid fa-dice"></i> ${diceInfo}</div>` : '';
+                chat.innerHTML += `<div class="flex justify-start my-3"><div class="bg-rpg-panel border-l-4 border-rpg-primary p-4 rounded-lg rounded-tl-none border border-gray-800 max-w-[90%] shadow-lg">${diceHtml}<p class="text-gray-300 leading-relaxed">${formattedText}</p></div></div>`;
+            }
+            chat.scrollTop = chat.scrollHeight;
+        }
+        
+        async function enviarAcao() {
+            const input = document.getElementById('userAction'); const action = input.value.trim(); if(!action) return; 
+            printChat('user', action); input.value = '';
+            
+            const btn = document.getElementById('btn-enviar'); 
+            const originalBtnContent = btn.innerHTML; // Salva o texto "AGIR"
+            
+            // Ativa os indicadores de Loading
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>'; 
+            document.getElementById('thinking-indicator').classList.remove('hidden');
+            
+            const req = { character_id: currentChar.id, story_id: currentStory, user_action: action, usar_ataque_especial: document.getElementById('chk-especial').checked, usar_acerto_critico: document.getElementById('chk-critico').checked };
+            document.getElementById('chk-especial').checked = false; document.getElementById('chk-critico').checked = false;
+            
+            try {
+                const res = await api('/api/adventure/action', req);
+                
+                // Desativa os indicadores de Loading
+                btn.disabled = false; 
+                btn.innerHTML = originalBtnContent; // Devolve o texto "AGIR"
+                document.getElementById('thinking-indicator').classList.add('hidden'); 
+                document.getElementById('userAction').focus();
+                
+                if(res.success) { 
+                    printChat('ai', res.narration, `Rolagem: ${res.stats_update.dado} | FA Total: ${res.stats_update.fa}`); 
+                    updateGameFicha(); 
+                    updateContextBar();
+                }
+            } catch(e) {
+                btn.disabled = false; 
+                btn.innerHTML = originalBtnContent;
+                document.getElementById('thinking-indicator').classList.add('hidden');
+            }
+        }
+        
+        async function usarCura() { 
+            const res = await api('/api/adventure/recover', { character_id: currentChar.id, story_id: currentStory }); 
+            if(res.success) { printChat('system', 'Recuperação Espantosa utilizada!'); updateGameFicha(); } else alert(res.error);
+        }
+    </script>
+</body>
+</html>
+

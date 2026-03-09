@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tormenta 3D&T - Motor RPG</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>tailwind.config = { theme: { extend: { colors: { rpg: { dark: '#121214', panel: '#1e1e24', primary: '#d92525' } } } } }</script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; } 
+        ::-webkit-scrollbar-track { background: transparent; } 
+        ::-webkit-scrollbar-thumb { background: #d92525; border-radius: 4px; }
+        .bg-pattern { background-image: url('data:image/svg+xml,%3Csvg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="%23ffffff" fill-opacity="0.03"%3E%3Ccircle cx="3" cy="3" r="3"/%3E%3C/g%3E%3C/svg%3E'); }
+        .dots-anim::after { content: '.'; animation: dots 1.5s steps(5, end) infinite; }
+        @keyframes dots { 0%, 20% { content: '.'; } 40% { content: '..'; } 60% { content: '...'; } 80%, 100% { content: ''; } }
+        
+        .h-dynamic { height: 100vh; height: 100dvh; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @media (max-width: 767px) {
+            .mobile-sidebar { 
+                position: fixed; left: -100%; top: 0; bottom: 0; width: 85%; max-width: 320px; 
+                z-index: 100; transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); 
+                background-color: #1e1e24; box-shadow: 10px 0 30px rgba(0,0,0,0.8); 
+            }
+            .mobile-sidebar.open { left: 0; }
+            .sidebar-overlay { 
+                display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); 
+                z-index: 90; backdrop-filter: blur(2px); 
+            }
+            .sidebar-overlay.open { display: block; }
+        }
+    </style>
+</head>
+<body class="bg-rpg-dark text-gray-200 h-dynamic font-sans bg-pattern flex items-center justify-center relative overflow-hidden">
+
+    <div id="view-auth" class="bg-rpg-panel p-6 md:p-8 rounded-lg shadow-2xl border border-gray-800 w-full max-w-sm text-center z-10 mx-4">
+        <h1 class="text-2xl md:text-3xl font-black text-white uppercase tracking-wider mb-2 text-rpg-primary">Tormenta Alpha</h1>
+        <p class="text-xs text-gray-400 mb-6 font-bold uppercase tracking-widest">Motor de RPG Online</p>
+        <input type="text" id="auth-user" placeholder="Usuário" class="w-full bg-gray-900 text-white rounded border border-gray-700 p-3 md:p-4 mb-3 outline-none focus:border-rpg-primary text-sm">
+        <input type="password" id="auth-pass" placeholder="Senha" class="w-full bg-gray-900 text-white rounded border border-gray-700 p-3 md:p-4 mb-4 outline-none focus:border-rpg-primary text-sm">
+        <div class="flex gap-2">
+            <button onclick="Auth.login()" class="flex-1 bg-gray-700 hover:bg-gray-600 font-black py-3 md:py-4 rounded text-white transition uppercase text-xs">Entrar</button>
+            <button onclick="Auth.register()" class="flex-1 bg-rpg-primary hover:bg-red-600 font-black py-3 md:py-4 rounded text-white transition uppercase text-xs">Registro</button>
+        </div>
+        <p id="auth-msg" class="text-red-400 text-xs mt-3 h-4"></p>
+    </div>
+
+    <div id="view-chars" class="hidden w-full h-full md:max-w-6xl md:h-[90vh] flex flex-col p-4 z-10 bg-rpg-dark md:bg-transparent">
+        <div class="flex justify-between items-center mb-4 border-b border-gray-800 pb-2 shrink-0">
+            <h2 class="text-xl md:text-2xl font-black text-white uppercase"><i class="fa-solid fa-users text-rpg-primary mr-2"></i> Heróis</h2>
+            <div class="flex gap-3 md:gap-4 items-center">
+                <button id="btn-admin-panel" onclick="Admin.openPanel()" class="hidden bg-yellow-600 hover:bg-yellow-500 text-white text-[10px] md:text-xs font-black uppercase px-3 py-2 rounded"><i class="fa-solid fa-crown md:mr-1"></i><span class="hidden md:inline"> Painel Mestre</span></button>
+                <button onclick="Auth.logout()" class="bg-gray-800 md:bg-transparent text-gray-300 hover:text-white uppercase text-[10px] md:text-xs font-bold px-3 py-2 rounded md:p-0"><i class="fa-solid fa-right-from-bracket md:hidden"></i><span class="hidden md:inline"> Sair</span></button>
+            </div>
+        </div>
+        
+        <div class="flex flex-col md:flex-row gap-4 md:gap-6 flex-1 overflow-hidden">
+            <div class="w-full md:w-1/4 bg-rpg-panel border border-gray-800 rounded-lg p-3 md:p-4 overflow-y-auto shrink-0 max-h-[30vh] md:max-h-full" id="char-list"></div>
+            
+            <div class="flex-1 bg-rpg-panel border border-gray-800 rounded-lg p-4 md:p-6 flex flex-col overflow-y-auto">
+                <div class="flex justify-between items-end mb-4 border-b border-gray-700 pb-2 shrink-0">
+                    <h3 class="text-md md:text-lg font-black text-rpg-primary uppercase">Novo Personagem</h3>
+                    <span id="points-display" class="text-[10px] md:text-xs font-black bg-gray-900 px-3 py-1.5 rounded border border-gray-700 text-green-400 shadow-inner">5 PONTOS</span>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 flex-1">
+                    <div class="flex flex-col gap-3 md:gap-4">
+                        <input type="text" id="new-name" placeholder="Nome do Herói" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 text-white outline-none focus:border-rpg-primary text-sm shadow-inner">
+                        
+                        <div class="flex flex-wrap justify-center gap-2 bg-gray-900 p-3 rounded-lg border border-gray-800 shadow-inner">
+                            <div class="flex flex-col items-center bg-gray-800 p-2 rounded-lg border border-gray-700 w-[60px] sm:w-[70px]"><span class="text-[9px] text-gray-400 font-bold mb-1 uppercase">Força</span><div class="flex items-center gap-1 sm:gap-2"><button onclick="Game.changeAttr('f', -1)" class="text-red-400 active:scale-95"><i class="fa-solid fa-minus"></i></button><span id="val-f" class="text-white font-bold text-sm w-3 sm:w-4 text-center">0</span><button onclick="Game.changeAttr('f', 1)" class="text-green-400 active:scale-95"><i class="fa-solid fa-plus"></i></button></div></div>
+                            <div class="flex flex-col items-center bg-gray-800 p-2 rounded-lg border border-gray-700 w-[60px] sm:w-[70px]"><span class="text-[9px] text-gray-400 font-bold mb-1 uppercase">Habil.</span><div class="flex items-center gap-1 sm:gap-2"><button onclick="Game.changeAttr('h', -1)" class="text-red-400 active:scale-95"><i class="fa-solid fa-minus"></i></button><span id="val-h" class="text-white font-bold text-sm w-3 sm:w-4 text-center">0</span><button onclick="Game.changeAttr('h', 1)" class="text-green-400 active:scale-95"><i class="fa-solid fa-plus"></i></button></div></div>
+                            <div class="flex flex-col items-center bg-gray-800 p-2 rounded-lg border border-gray-700 w-[60px] sm:w-[70px]"><span class="text-[9px] text-gray-400 font-bold mb-1 uppercase">Resist.</span><div class="flex items-center gap-1 sm:gap-2"><button onclick="Game.changeAttr('r', -1)" class="text-red-400 active:scale-95"><i class="fa-solid fa-minus"></i></button><span id="val-r" class="text-white font-bold text-sm w-3 sm:w-4 text-center">0</span><button onclick="Game.changeAttr('r', 1)" class="text-green-400 active:scale-95"><i class="fa-solid fa-plus"></i></button></div></div>
+                            <div class="flex flex-col items-center bg-gray-800 p-2 rounded-lg border border-gray-700 w-[60px] sm:w-[70px]"><span class="text-[9px] text-gray-400 font-bold mb-1 uppercase">Armad.</span><div class="flex items-center gap-1 sm:gap-2"><button onclick="Game.changeAttr('a', -1)" class="text-red-400 active:scale-95"><i class="fa-solid fa-minus"></i></button><span id="val-a" class="text-white font-bold text-sm w-3 sm:w-4 text-center">0</span><button onclick="Game.changeAttr('a', 1)" class="text-green-400 active:scale-95"><i class="fa-solid fa-plus"></i></button></div></div>
+                            <div class="flex flex-col items-center bg-gray-800 p-2 rounded-lg border border-gray-700 w-[60px] sm:w-[70px]"><span class="text-[9px] text-gray-400 font-bold mb-1 uppercase">PdF</span><div class="flex items-center gap-1 sm:gap-2"><button onclick="Game.changeAttr('pdf', -1)" class="text-red-400 active:scale-95"><i class="fa-solid fa-minus"></i></button><span id="val-pdf" class="text-white font-bold text-sm w-3 sm:w-4 text-center">0</span><button onclick="Game.changeAttr('pdf', 1)" class="text-green-400 active:scale-95"><i class="fa-solid fa-plus"></i></button></div></div>
+                        </div>
+                        <textarea id="new-bio" rows="3" placeholder="Biografia e origem..." class="w-full flex-1 bg-gray-900 border border-gray-700 rounded-lg p-3 text-sm resize-none outline-none focus:border-rpg-primary shadow-inner"></textarea>
+                    </div>
+
+                    <div class="flex flex-col gap-3">
+                        <div class="bg-gray-900 border border-gray-800 rounded-lg p-3 shadow-inner">
+                            <div class="flex justify-between items-center mb-3"><span class="text-xs text-green-500 font-black uppercase tracking-wider"><i class="fa-solid fa-shield-halved mr-1"></i> Vantagens</span><button onclick="Game.openTraitModal('vantagem')" class="text-[10px] bg-green-600/20 text-green-400 px-3 py-1.5 rounded font-bold uppercase hover:bg-green-600/40 active:scale-95 transition">Adicionar</button></div>
+                            <div id="chips-vantagens" class="flex flex-wrap gap-2 min-h-[30px]"><span class="text-xs text-gray-600 italic">Nenhuma vantagem escolhida.</span></div>
+                        </div>
+
+                        <div class="bg-gray-900 border border-gray-800 rounded-lg p-3 shadow-inner">
+                            <div class="flex justify-between items-center mb-3"><span class="text-xs text-red-500 font-black uppercase tracking-wider"><i class="fa-solid fa-skull mr-1"></i> Desvantagens</span><button onclick="Game.openTraitModal('desvantagem')" class="text-[10px] bg-red-600/20 text-red-400 px-3 py-1.5 rounded font-bold uppercase hover:bg-red-600/40 active:scale-95 transition">Adicionar</button></div>
+                            <div id="chips-desvantagens" class="flex flex-wrap gap-2 min-h-[30px]"><span class="text-xs text-gray-600 italic">Nenhuma desvantagem escolhida.</span></div>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="Game.createCharacter()" class="bg-green-600 hover:bg-green-500 font-black py-4 rounded-lg text-white w-full mt-4 uppercase tracking-widest active:scale-95 transition shadow-lg shrink-0 text-sm">Forjar Herói</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE SELEÇÃO DE VANTAGENS/DESVANTAGENS -->
+    <div id="modal-traits" class="hidden fixed inset-0 z-[600] bg-black/95 flex items-center justify-center md:p-4">
+        <div class="bg-rpg-panel border-0 md:border border-gray-700 md:rounded-lg w-full h-full md:max-w-2xl md:max-h-[85vh] flex flex-col shadow-2xl">
+            <header class="flex justify-between items-center p-4 border-b border-gray-800 bg-gray-900 shrink-0"><h3 id="modal-traits-title" class="text-base font-black text-white uppercase">Selecione</h3><button onclick="Game.closeTraitModal()" class="text-gray-400 hover:text-white px-3 py-1 bg-gray-800 rounded text-xl active:scale-95"><i class="fa-solid fa-check"></i> OK</button></header>
+            <div id="modal-traits-list" class="flex-1 overflow-y-auto p-4 space-y-3 pb-20 md:pb-4"></div>
+        </div>
+    </div>
+
+    <!-- TELA 3: HUB DE LORES E CAMPANHAS -->
+    <div id="view-hub" class="hidden w-full h-full md:max-w-5xl md:h-[85vh] flex flex-col p-4 md:p-6 bg-rpg-panel border border-gray-800 md:rounded-lg shadow-2xl z-10 md:mx-4">
+        <header class="flex justify-between items-center mb-4 md:mb-6 border-b border-gray-700 pb-4 shrink-0">
+            <div><button onclick="Game.loadChars()" class="text-gray-400 text-xs mb-1 uppercase font-black hover:text-white transition py-1"><i class="fa-solid fa-arrow-left"></i> Voltar</button><h2 class="text-2xl md:text-3xl font-black text-white uppercase truncate max-w-[200px] md:max-w-none" id="hub-char-name">-</h2></div>
+            <i class="fa-solid fa-compass text-3xl md:text-4xl text-rpg-primary"></i>
+        </header>
+        
+        <div class="flex flex-col lg:flex-row gap-6 flex-1 overflow-hidden">
+            <div class="flex-1 overflow-y-auto pr-0 md:pr-2">
+                <h3 class="text-[10px] md:text-xs font-black text-gray-400 mb-3 uppercase border-b border-gray-800 pb-1 tracking-widest">Jornadas Ativas</h3>
+                <div id="hub-stories-list" class="space-y-3"></div>
+            </div>
+            
+            <div class="w-full lg:w-[420px] bg-gray-900 border border-gray-800 rounded-lg p-4 md:p-6 shadow-xl flex flex-col shrink-0">
+                <h3 class="text-xs md:text-sm font-black text-white mb-3 uppercase tracking-widest text-rpg-primary">Nova Aventura</h3>
+                <input type="text" id="new-story-title" placeholder="Título da Saga" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-3 text-sm text-white mb-3 outline-none focus:border-rpg-primary shadow-inner">
+                
+                <div class="flex gap-1 mb-3 bg-gray-800 p-1 rounded-lg">
+                    <button id="tab-btn-select" onclick="Hub.switchTab('select')" class="flex-1 bg-gray-600 text-white text-[10px] md:text-xs font-black py-2 md:py-3 rounded uppercase transition">Cenários Prontos</button>
+                    <button id="tab-btn-create" onclick="Hub.switchTab('create')" class="flex-1 text-gray-400 text-[10px] md:text-xs font-black py-2 md:py-3 rounded uppercase transition hover:text-white">Criar Cenário</button>
+                </div>
+
+                <div id="lore-tab-select" class="flex-1 flex flex-col overflow-hidden">
+                    <div class="flex flex-col md:flex-row gap-2 mb-2">
+                        <select id="lore-author" class="w-full md:w-1/2 bg-gray-800 border border-gray-700 rounded-lg p-3 md:p-2 text-xs text-white outline-none" onchange="Hub.updateDropdown()"></select>
+                        <select id="lore-select" class="w-full md:w-1/2 bg-gray-800 border border-gray-700 rounded-lg p-3 md:p-2 text-xs text-white outline-none" onchange="Hub.previewLore()"></select>
+                    </div>
+                    <div id="lore-preview" class="flex-1 bg-gray-800 p-4 rounded-lg text-xs text-gray-400 italic mb-4 border-l-4 border-rpg-primary overflow-y-auto min-h-[100px] shadow-inner"></div>
+                    <button onclick="Hub.startStory()" class="bg-rpg-primary hover:bg-red-600 font-black py-4 rounded-lg text-white w-full uppercase text-xs mt-auto active:scale-95 transition shadow-lg">Adentrar</button>
+                </div>
+
+                <div id="lore-tab-create" class="hidden flex-1 flex flex-col">
+                    <input type="text" id="custom-lore-title" placeholder="Título do Mundo" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-3 text-xs text-white mb-2 outline-none focus:border-rpg-primary shadow-inner">
+                    <textarea id="custom-lore-desc" placeholder="Descrição do Cenário..." class="w-full flex-1 bg-gray-800 border border-gray-700 rounded-lg p-3 text-xs text-white mb-3 resize-none outline-none focus:border-rpg-primary shadow-inner"></textarea>
+                    <label class="flex items-center space-x-2 text-[10px] text-gray-500 mb-4 cursor-pointer p-2 bg-gray-800 rounded-lg border border-gray-700"><input type="checkbox" id="custom-lore-public" class="accent-rpg-primary w-4 h-4"><span>Tornar Público para a Comunidade</span></label>
+                    <button onclick="Hub.saveLore()" class="bg-blue-600 hover:bg-blue-500 font-black py-4 rounded-lg text-white w-full uppercase text-xs mt-auto active:scale-95 transition shadow-lg">Salvar na Base</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA 4: MESA DE JOGO -->
+    <div id="view-game" class="hidden w-full h-full flex flex-col md:flex-row relative overflow-hidden bg-rpg-dark z-10">
+        <div id="sidebar-overlay" class="sidebar-overlay" onclick="App.toggleFicha()"></div>
+        
+        <aside id="game-sidebar" class="mobile-sidebar md:relative md:left-0 md:w-80 md:bg-rpg-panel md:border-r border-gray-800 flex flex-col h-full shadow-2xl p-5 overflow-y-auto">
+            <div class="flex justify-between items-center mb-6 shrink-0"><button onclick="Hub.open(App.char.id)" class="bg-gray-800 text-gray-400 px-3 py-2 rounded text-xs font-black uppercase transition hover:text-white hover:bg-gray-700"><i class="fa-solid fa-arrow-left mr-1"></i> Fugir</button><button onclick="App.toggleFicha()" class="md:hidden text-gray-400 text-xl px-2"><i class="fa-solid fa-xmark"></i></button></div>
+            <div class="bg-gray-900 border border-rpg-primary/30 p-2 rounded-lg mb-4 text-center shrink-0 shadow-inner"><span class="text-xs md:text-[11px] text-rpg-primary font-black uppercase tracking-widest block mb-1" id="game-char-lvl-name">-</span><span class="text-[10px] md:text-[9px] text-gray-500 font-mono uppercase" id="game-char-lvl-val">-</span></div>
+            <h1 class="text-xl md:text-2xl font-black text-white uppercase mb-4 text-center md:text-left shrink-0" id="game-char-name">-</h1>
+            
+            <div class="grid grid-cols-3 gap-2 mb-4 shrink-0">
+                <div class="bg-gray-900 p-2 md:p-3 rounded-lg border border-red-900/50 text-center shadow-inner"><span class="text-red-500 font-bold text-lg md:text-xl block" id="game-pv">0</span><div class="text-[9px] text-gray-500 uppercase font-bold">PV</div></div>
+                <div class="bg-gray-900 p-2 md:p-3 rounded-lg border border-blue-900/50 text-center shadow-inner"><span class="text-blue-500 font-bold text-lg md:text-xl block" id="game-pm">0</span><div class="text-[9px] text-gray-500 uppercase font-bold">PM</div></div>
+                <div class="bg-gray-900 p-2 md:p-3 rounded-lg border border-yellow-900/50 text-center shadow-inner"><span class="text-yellow-500 font-bold text-lg md:text-xl block" id="game-pe">0</span><div class="text-[9px] text-gray-500 uppercase font-bold">PE</div></div>
+            </div>
+            
+            <div class="bg-gray-900 p-3 rounded-lg border border-yellow-700/30 mb-4 shrink-0 shadow-inner">
+                <div class="flex justify-between items-center mb-3"><span class="text-[10px] md:text-xs font-black text-yellow-500 uppercase">Evolução</span><span class="text-[10px] md:text-xs text-green-400 font-black bg-gray-800 px-2 py-1 rounded-lg" id="game-avail-pts">0 PTS</span></div>
+                <div class="grid grid-cols-2 gap-2"><button id="btn-evolve" onclick="Table.evolve()" class="bg-yellow-600/20 text-yellow-500 border border-yellow-600/50 py-2 rounded text-[9px] md:text-[10px] font-black uppercase disabled:opacity-30 active:scale-95 transition">Trocar 10 PE</button><button onclick="Table.openShop()" class="bg-blue-600/20 text-blue-400 border border-blue-600/50 py-2 rounded text-[9px] md:text-[10px] font-black uppercase active:scale-95 transition">Loja Magia</button></div>
+            </div>
+            
+            <div class="grid grid-cols-5 gap-2 text-center mb-4 border-b border-gray-800 pb-5 shrink-0">
+                <div class="group relative bg-gray-800 p-2 md:p-3 rounded-lg cursor-pointer transition hover:bg-gray-700 active:bg-gray-600 shadow-md" onclick="Table.increaseAttr('forca')"><span class="text-white font-bold text-sm md:text-base block" id="game-f">0</span><div class="text-[9px] md:text-[10px] text-gray-400 uppercase font-bold mt-1">F</div></div>
+                <div class="group relative bg-gray-800 p-2 md:p-3 rounded-lg cursor-pointer transition hover:bg-gray-700 active:bg-gray-600 shadow-md" onclick="Table.increaseAttr('habilidade')"><span class="text-white font-bold text-sm md:text-base block" id="game-h">0</span><div class="text-[9px] md:text-[10px] text-gray-400 uppercase font-bold mt-1">H</div></div>
+                <div class="group relative bg-gray-800 p-2 md:p-3 rounded-lg cursor-pointer transition hover:bg-gray-700 active:bg-gray-600 shadow-md" onclick="Table.increaseAttr('resistencia')"><span class="text-white font-bold text-sm md:text-base block" id="game-r">0</span><div class="text-[9px] md:text-[10px] text-gray-400 uppercase font-bold mt-1">R</div></div>
+                <div class="group relative bg-gray-800 p-2 md:p-3 rounded-lg cursor-pointer transition hover:bg-gray-700 active:bg-gray-600 shadow-md" onclick="Table.increaseAttr('armadura')"><span class="text-white font-bold text-sm md:text-base block" id="game-a">0</span><div class="text-[9px] md:text-[10px] text-gray-400 uppercase font-bold mt-1">A</div></div>
+                <div class="group relative bg-gray-800 p-2 md:p-3 rounded-lg cursor-pointer transition hover:bg-gray-700 active:bg-gray-600 shadow-md" onclick="Table.increaseAttr('poder_de_fogo')"><span class="text-white font-bold text-sm md:text-base block" id="game-pdf">0</span><div class="text-[9px] md:text-[10px] text-gray-400 uppercase font-bold mt-1">PdF</div></div>
+            </div>
+            
+            <div class="space-y-4 flex-1 overflow-y-auto pr-1">
+                <div class="bg-gray-900/50 p-3 rounded-lg"><p class="text-[10px] text-green-400 font-black uppercase mb-1 border-b border-gray-800 pb-1">Vantagens</p><p class="text-[11px] text-gray-300 leading-relaxed" id="game-vant"></p></div>
+                <div class="bg-gray-900/50 p-3 rounded-lg"><p class="text-[10px] text-red-400 font-black uppercase mb-1 border-b border-gray-800 pb-1">Desvantagens</p><p class="text-[11px] text-gray-300 leading-relaxed" id="game-desv"></p></div>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col h-full overflow-hidden bg-rpg-dark relative">
+            <header class="h-14 bg-rpg-panel border-b border-gray-800 flex items-center justify-between px-4 md:px-6 shrink-0 shadow-lg z-10">
+                <div class="flex items-center gap-3">
+                    <button onclick="App.toggleFicha()" class="md:hidden bg-gray-800 text-white px-3 py-1.5 rounded text-[10px] font-black uppercase shadow"><i class="fa-solid fa-bars mr-1"></i> Ficha</button>
+                    <span class="text-[10px] md:text-xs text-gray-400 font-black uppercase tracking-tighter truncate max-w-[120px] md:max-w-none" id="game-story-title">Crônica</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-[9px] text-gray-500 font-mono uppercase font-bold" id="context-text">0/12</span>
+                    <div class="w-16 md:w-24 bg-gray-900 h-1.5 rounded-full overflow-hidden border border-gray-800 shadow-inner"><div id="context-bar" class="bg-rpg-primary h-full transition-all duration-700" style="width: 0%"></div></div>
+                </div>
+            </header>
+            
+            <div id="chat" class="flex-1 overflow-y-auto p-3 md:p-6 space-y-4 scroll-smooth"></div>
+            <div id="thinking-indicator" class="hidden px-4 md:px-6 pb-2 shrink-0"><span class="text-[10px] text-gray-500 italic bg-gray-900 px-3 py-1 rounded-full border border-gray-800">Mestre está narrando<span class="dots-anim"></span></span></div>
+            
+            <footer class="bg-rpg-panel border-t border-gray-800 p-3 md:p-4 shrink-0 shadow-[0_-10px_20px_rgba(0,0,0,0.5)] z-20">
+                <div class="flex gap-2 mb-3 overflow-x-auto no-scrollbar py-1">
+                    <button onclick="Table.heal()" class="shrink-0 bg-green-600/10 text-green-400 border border-green-600/30 text-[10px] md:text-xs py-2 px-4 rounded-lg font-black uppercase active:bg-green-600/20 transition">Curar (-1PE)</button>
+                    <label class="shrink-0 cursor-pointer bg-blue-900/20 text-blue-400 border border-blue-900/50 text-[10px] md:text-xs py-2 px-4 rounded-lg font-black uppercase flex items-center active:bg-blue-900/40 transition"><input type="checkbox" id="chk-especial" class="mr-2 w-4 h-4 accent-blue-500"> Atq. Especial</label>
+                    <label class="shrink-0 cursor-pointer bg-yellow-900/20 text-yellow-400 border border-yellow-900/50 text-[10px] md:text-xs py-2 px-4 rounded-lg font-black uppercase flex items-center active:bg-yellow-900/40 transition"><input type="checkbox" id="chk-critico" class="mr-2 w-4 h-4 accent-yellow-500"> Crítico</label>
+                </div>
+                <div class="flex gap-2">
+                    <input type="text" id="userAction" placeholder="O que o seu herói faz?" class="flex-1 bg-gray-900 text-white rounded-lg border border-gray-700 p-3 md:p-4 outline-none focus:border-rpg-primary text-sm shadow-inner min-w-0" onkeypress="if(event.key === 'Enter') Table.sendAction()">
+                    <button id="btn-enviar" onclick="Table.sendAction()" class="bg-rpg-primary hover:bg-red-600 active:scale-95 text-white font-black py-3 px-4 md:px-8 rounded-lg transition shadow-lg shrink-0 uppercase text-xs md:text-sm"><i class="fa-solid fa-dice block md:hidden text-lg"></i><span class="hidden md:inline">Agir</span></button>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <!-- MODAIS RESTANTES (ADMIN E LOJA) -->
+    <div id="view-admin" class="hidden fixed inset-0 z-[600] bg-black/95 flex items-center justify-center p-0 md:p-4">
+        <div class="bg-rpg-panel border-0 md:border border-gray-700 md:rounded-lg w-full h-full md:max-w-5xl md:max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+            <header class="flex justify-between items-center p-4 border-b border-gray-800 bg-gray-900 shrink-0"><h3 class="text-base md:text-lg font-black text-yellow-500 uppercase"><i class="fa-solid fa-crown mr-2"></i> Painel do Mestre</h3><button onclick="Admin.closePanel()" class="text-gray-400 hover:text-white px-3 py-1 bg-gray-800 rounded text-xl"><i class="fa-solid fa-xmark"></i></button></header>
+            <div class="flex flex-col md:flex-row h-full overflow-hidden">
+                <aside class="w-full md:w-48 bg-gray-900 border-b md:border-b-0 md:border-r border-gray-800 p-2 md:p-4 flex md:flex-col gap-2 overflow-x-auto shrink-0 no-scrollbar">
+                    <button onclick="Admin.switchTab('ai')" class="shrink-0 text-left p-3 md:p-2 bg-gray-800 md:bg-transparent rounded text-[10px] md:text-xs font-bold hover:bg-gray-800 uppercase focus:text-rpg-primary border border-gray-700 md:border-none">Calibrar IA</button>
+                    <button onclick="Admin.switchTab('traits')" class="shrink-0 text-left p-3 md:p-2 bg-gray-800 md:bg-transparent rounded text-[10px] md:text-xs font-bold hover:bg-gray-800 uppercase focus:text-rpg-primary border border-gray-700 md:border-none">Habilidades</button>
+                    <button onclick="Admin.switchTab('enemies')" class="shrink-0 text-left p-3 md:p-2 bg-gray-800 md:bg-transparent rounded text-[10px] md:text-xs font-bold hover:bg-gray-800 uppercase focus:text-rpg-primary border border-gray-700 md:border-none">Bestiário</button>
+                </aside>
+                <main class="flex-1 p-4 md:p-6 overflow-y-auto">
+                    <!-- Tab IA -->
+                    <div id="admin-tab-ai" class="admin-tab flex flex-col h-full"><textarea id="admin-ai-prompt" class="flex-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-4 text-xs text-green-400 font-mono outline-none resize-none min-h-[200px] mb-4 shadow-inner"></textarea><button onclick="Admin.saveSettings()" class="bg-blue-600 px-6 py-4 rounded-lg font-black text-xs uppercase shadow-lg active:scale-95 shrink-0">Salvar Prompt no Banco</button></div>
+                    
+                    <!-- Tab Habilidades -->
+                    <div id="admin-tab-traits" class="admin-tab hidden"><div class="bg-gray-900 p-4 rounded-lg border border-gray-800 mb-6 flex flex-col gap-3 shadow-inner"><select id="adm-trait-type" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><option value="vantagem">Vantagem</option><option value="desvantagem">Desvantagem</option></select><input type="text" id="adm-trait-name" placeholder="Nome" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><input type="number" id="adm-trait-cost" placeholder="Custo (ex: 1 ou -1)" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><input type="text" id="adm-trait-desc" placeholder="Descrição da Regra" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><button onclick="Admin.addTrait()" class="bg-green-600 py-3 rounded-lg font-black text-xs uppercase text-white hover:bg-green-500 active:scale-95 mt-2">Adicionar Habilidade ao DB</button></div><div id="admin-traits-list" class="space-y-2"></div></div>
+                    
+                    <!-- Tab Bestiário (Corrigido com Form) -->
+                    <div id="admin-tab-enemies" class="admin-tab hidden">
+                        <div class="bg-gray-900 p-4 rounded-lg border border-gray-800 mb-6 flex flex-col gap-3 shadow-inner">
+                            <input type="text" id="adm-en-name" placeholder="Nome do Monstro" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none">
+                            <div class="grid grid-cols-5 gap-2">
+                                <input type="number" id="adm-en-f" placeholder="F" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
+                                <input type="number" id="adm-en-h" placeholder="H" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
+                                <input type="number" id="adm-en-r" placeholder="R" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
+                                <input type="number" id="adm-en-a" placeholder="A" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
+                                <input type="number" id="adm-en-pdf" placeholder="PdF" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="number" id="adm-en-pv" placeholder="PV (ex: 5)" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
+                                <input type="number" id="adm-en-pm" placeholder="PM (ex: 5)" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
+                            </div>
+                            <input type="text" id="adm-en-traits" placeholder="Habilidades (ex: Voo, Insano)" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none">
+                            <input type="text" id="adm-en-desc" placeholder="Descrição rápida" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none">
+                            <button onclick="Admin.addEnemy()" class="bg-red-800 py-3 rounded-lg font-black text-xs uppercase text-white hover:bg-red-700 active:scale-95 mt-2">Invocar Monstro no DB</button>
+                        </div>
+                        <div id="admin-enemies-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                    </div>
+                </main>
+            </div>
+        </div>
+    </div>
+
+    <div id="shop-modal" class="hidden fixed inset-0 z-[600] bg-black/95 flex items-center justify-center p-0 md:p-4 backdrop-blur-sm">
+        <div class="bg-rpg-panel border-0 md:border border-gray-700 md:rounded-lg w-full h-full md:max-w-2xl md:max-h-[90vh] flex flex-col p-4 shadow-2xl">
+            <div class="flex justify-between items-center mb-4 border-b border-gray-800 pb-3 shrink-0"><h3 class="text-base md:text-lg font-black text-yellow-500 uppercase"><i class="fa-solid fa-store mr-2"></i> Loja de Vantagens</h3><button onclick="Table.closeShop()" class="text-gray-400 hover:text-white text-xl bg-gray-800 px-3 py-1 rounded active:scale-95"><i class="fa-solid fa-xmark"></i></button></div>
+            <div id="shop-list" class="flex-1 overflow-y-auto space-y-3 pr-1 pb-10 md:pb-0"></div>
+        </div>
+    </div>
+
+    <!-- SCRIPTS -->
+    <script>
+        const App = {
+            user: null, char: null, story: null, rules: { vantagens: {}, desvantagens: {} }, lores: {},
+            async fetchAPI(endpoint, data = null, method = 'POST') {
+                const headers = { 'Content-Type': 'application/json' };
+                if (this.user) headers['user-id'] = this.user.id;
+                const config = { method, headers }; if (data) config.body = JSON.stringify(data);
+                try { return await (await fetch(endpoint, config)).json(); } catch(e) { return { error: "Erro de rede" }; }
+            },
+            showView(v) { ['view-auth', 'view-chars', 'view-hub', 'view-game'].forEach(id => document.getElementById(id).classList.toggle('hidden', id !== v)); },
+            toggleFicha() { document.getElementById('game-sidebar').classList.toggle('open'); document.getElementById('sidebar-overlay').classList.toggle('open'); }
+        };
+
+        const Auth = {
+            async login() { const r = await App.fetchAPI('/api/auth/login', { username: document.getElementById('auth-user').value, password: document.getElementById('auth-pass').value }); if(r.success) this.start(r.user); else document.getElementById('auth-msg').innerText = r.error; },
+            async register() { const r = await App.fetchAPI('/api/auth/register', { username: document.getElementById('auth-user').value, password: document.getElementById('auth-pass').value }); if(r.success) this.start({id: r.user_id, username: r.username, is_admin: r.is_admin}); else document.getElementById('auth-msg').innerText = r.error; },
+            start(user) { App.user = user; document.getElementById('btn-admin-panel').classList.toggle('hidden', !user.is_admin); Game.init(); },
+            logout() { location.reload(); }
+        };
+
+        const Admin = {
+            openPanel() { document.getElementById('view-admin').classList.remove('hidden'); this.load(); },
+            closePanel() { document.getElementById('view-admin').classList.add('hidden'); },
+            switchTab(t) { document.querySelectorAll('.admin-tab').forEach(e => e.classList.add('hidden')); document.getElementById(`admin-tab-${t}`).classList.remove('hidden'); },
+            async load() {
+                const s = await App.fetchAPI('/api/system/settings', null, 'GET'); document.getElementById('admin-ai-prompt').value = s.find(i=>i.key==='ai_prompt')?.value || '';
+                
+                const t = await App.fetchAPI('/api/system/traits', null, 'GET'); const tl = document.getElementById('admin-traits-list'); tl.innerHTML='';
+                Object.values(t.vantagens).forEach(v => tl.innerHTML += `<div class="flex justify-between items-center bg-gray-800 p-3 text-[10px] md:text-xs rounded-lg border border-gray-700"><span class="text-green-400 font-bold">[VANT] ${v.name}</span><button onclick="Admin.delTrait(${v.id})" class="text-red-500 hover:text-red-400 bg-gray-900 px-3 py-1 rounded"><i class="fa-solid fa-trash"></i></button></div>`);
+                Object.values(t.desvantagens).forEach(v => tl.innerHTML += `<div class="flex justify-between items-center bg-gray-800 p-3 text-[10px] md:text-xs rounded-lg border border-gray-700"><span class="text-red-400 font-bold">[DESV] ${v.name}</span><button onclick="Admin.delTrait(${v.id})" class="text-red-500 hover:text-red-400 bg-gray-900 px-3 py-1 rounded"><i class="fa-solid fa-trash"></i></button></div>`);
+                
+                // Carregamento do Bestiário corrigido com botão de deletar
+                const e = await App.fetchAPI('/api/system/enemies', null, 'GET'); const el = document.getElementById('admin-enemies-list'); el.innerHTML='';
+                e.forEach(en => el.innerHTML += `<div class="bg-gray-800 p-4 rounded-lg border border-red-900/50 flex justify-between items-start"><div><b class="text-red-400 text-sm uppercase block mb-2 border-b border-gray-700 pb-1">${en.name}</b><p class="text-[10px] text-gray-400 font-mono mb-1">PV:${en.pv} PM:${en.pm}</p><p class="text-[10px] text-gray-400 font-mono">F${en.f} H${en.h} R${en.r} A${en.a} PdF${en.pdf}</p><p class="text-[10px] text-yellow-500 mt-1">${en.traits || ''}</p></div><button onclick="Admin.delEnemy(${en.id})" class="text-gray-500 hover:text-red-500 active:scale-95 transition bg-gray-900 px-3 py-2 rounded"><i class="fa-solid fa-trash"></i></button></div>`);
+            },
+            async saveSettings() { await App.fetchAPI('/api/admin/settings', {key: 'ai_prompt', value: document.getElementById('admin-ai-prompt').value}); alert("Gravado no Banco de Dados!"); },
+            async addTrait() { await App.fetchAPI('/api/admin/traits', {type: document.getElementById('adm-trait-type').value, name: document.getElementById('adm-trait-name').value, cost: document.getElementById('adm-trait-cost').value, description: document.getElementById('adm-trait-desc').value}); this.load(); Game.init(); },
+            async delTrait(id) { await App.fetchAPI(`/api/admin/traits/${id}`, null, 'DELETE'); this.load(); Game.init(); },
+            
+            // Novas funções para adicionar e remover Monstros do Bestiário
+            async addEnemy() {
+                const data = {
+                    name: document.getElementById('adm-en-name').value,
+                    f: document.getElementById('adm-en-f').value || 0,
+                    h: document.getElementById('adm-en-h').value || 0,
+                    r: document.getElementById('adm-en-r').value || 0,
+                    a: document.getElementById('adm-en-a').value || 0,
+                    pdf: document.getElementById('adm-en-pdf').value || 0,
+                    pv: document.getElementById('adm-en-pv').value || 1,
+                    pm: document.getElementById('adm-en-pm').value || 1,
+                    traits: document.getElementById('adm-en-traits').value,
+                    description: document.getElementById('adm-en-desc').value
+                };
+                if (!data.name) return alert("O monstro precisa de um nome!");
+                await App.fetchAPI('/api/admin/enemies', data);
+                this.load();
+                ['adm-en-name','adm-en-f','adm-en-h','adm-en-r','adm-en-a','adm-en-pdf','adm-en-pv','adm-en-pm','adm-en-traits','adm-en-desc'].forEach(id => document.getElementById(id).value = '');
+            },
+            async delEnemy(id) { await App.fetchAPI(`/api/admin/enemies/${id}`, null, 'DELETE'); this.load(); }
+        };
+
+        const Game = {
+            newChar: { f: 0, h: 0, r: 0, a: 0, pdf: 0, vantagens: [], desvantagens: [] },
+            async init() { App.rules = await App.fetchAPI('/api/system/traits', null, 'GET'); this.loadChars(); this.resetNewChar(); },
+            
+            resetNewChar() {
+                this.newChar = { f: 0, h: 0, r: 0, a: 0, pdf: 0, vantagens: [], desvantagens: [] };
+                ['f','h','r','a','pdf'].forEach(a => document.getElementById(`val-${a}`).innerText = '0');
+                document.getElementById('new-name').value = ''; document.getElementById('new-bio').value = '';
+                this.renderSelectedTraits(); this.updatePoints();
+            },
+
+            changeAttr(attr, amount) {
+                if(this.newChar[attr] + amount < 0) return;
+                this.newChar[attr] += amount;
+                document.getElementById(`val-${attr}`).innerText = this.newChar[attr];
+                this.updatePoints();
+            },
+
+            openTraitModal(type) {
+                const list = document.getElementById('modal-traits-list'); list.innerHTML = '';
+                document.getElementById('modal-traits-title').innerText = type === 'vantagem' ? 'Escolher Vantagens' : 'Escolher Desvantagens';
+                const items = type === 'vantagem' ? App.rules.vantagens : App.rules.desvantagens;
+                const selected = type === 'vantagem' ? this.newChar.vantagens : this.newChar.desvantagens;
+                const color = type === 'vantagem' ? 'green' : 'red';
+
+                Object.values(items).forEach(r => {
+                    const isChecked = selected.includes(r.name);
+                    list.innerHTML += `
+                    <div class="bg-gray-800 p-4 rounded-lg border ${isChecked ? `border-${color}-500` : 'border-gray-700'} flex items-start gap-3 transition" onclick="Game.toggleTrait('${type}', '${r.name}')">
+                        <div class="mt-1 w-5 h-5 rounded border ${isChecked ? `bg-${color}-500 border-${color}-500` : 'border-gray-500'} flex items-center justify-center shrink-0">
+                            ${isChecked ? '<i class="fa-solid fa-check text-white text-xs"></i>' : ''}
+                        </div>
+                        <div>
+                            <b class="text-sm text-white uppercase block mb-1">${r.name} <span class="text-${color}-400">(${r.cost} pt)</span></b>
+                            <p class="text-[11px] text-gray-400 leading-snug">${r.description}</p>
+                        </div>
+                    </div>`;
+                });
+                document.getElementById('modal-traits').classList.remove('hidden');
+            },
+
+            closeTraitModal() { document.getElementById('modal-traits').classList.add('hidden'); },
+
+            toggleTrait(type, name) {
+                const arr = type === 'vantagem' ? this.newChar.vantagens : this.newChar.desvantagens;
+                const index = arr.indexOf(name);
+                if (index > -1) arr.splice(index, 1); else arr.push(name);
+                this.openTraitModal(type);
+                this.renderSelectedTraits();
+                this.updatePoints();
+            },
+
+            renderSelectedTraits() {
+                const v = document.getElementById('chips-vantagens'); const d = document.getElementById('chips-desvantagens');
+                v.innerHTML = this.newChar.vantagens.length ? '' : '<span class="text-xs text-gray-600 italic">Nenhuma escolhida.</span>';
+                d.innerHTML = this.newChar.desvantagens.length ? '' : '<span class="text-xs text-gray-600 italic">Nenhuma escolhida.</span>';
+                this.newChar.vantagens.forEach(n => v.innerHTML += `<span class="bg-green-900/40 text-green-400 border border-green-800 px-2 py-1 rounded text-[10px] font-bold uppercase flex items-center gap-1">${n} <i class="fa-solid fa-xmark cursor-pointer hover:text-white" onclick="Game.toggleTrait('vantagem', '${n}')"></i></span>`);
+                this.newChar.desvantagens.forEach(n => d.innerHTML += `<span class="bg-red-900/40 text-red-400 border border-red-800 px-2 py-1 rounded text-[10px] font-bold uppercase flex items-center gap-1">${n} <i class="fa-solid fa-xmark cursor-pointer hover:text-white" onclick="Game.toggleTrait('desvantagem', '${n}')"></i></span>`);
+            },
+
+            updatePoints() {
+                let total = 5 - (this.newChar.f + this.newChar.h + this.newChar.r + this.newChar.a + this.newChar.pdf);
+                this.newChar.vantagens.forEach(n => total -= App.rules.vantagens[n].cost);
+                this.newChar.desvantagens.forEach(n => total -= App.rules.desvantagens[n].cost);
+                const d = document.getElementById('points-display'); d.innerText = `${total} PONTOS`; 
+                d.className = total < 0 ? "text-[10px] md:text-xs font-black text-red-500 bg-gray-900 px-3 py-1.5 rounded-lg border border-red-900 shadow-inner" : "text-[10px] md:text-xs font-black text-green-400 bg-gray-900 px-3 py-1.5 rounded-lg border border-gray-700 shadow-inner";
+                return total;
+            },
+
+            async loadChars() {
+                App.showView('view-chars'); this.updatePoints();
+                const chars = await App.fetchAPI(`/api/users/${App.user.id}/characters`, null, 'GET');
+                const list = document.getElementById('char-list'); 
+                list.innerHTML = chars.length ? '' : '<div class="text-center mt-6"><i class="fa-solid fa-ghost text-4xl text-gray-700 mb-2"></i><p class="text-xs text-gray-500 uppercase font-bold tracking-widest">Sem Heróis</p></div>';
+                chars.forEach(c => list.innerHTML += `<div class="bg-gray-900 p-4 rounded-lg mb-3 border border-gray-700 hover:border-rpg-primary cursor-pointer transition active:scale-95 shadow-md flex justify-between items-center" onclick="Hub.open(${c.id})"><div><h4 class="text-sm font-black text-white uppercase">${c.name}</h4><p class="text-[10px] text-rpg-primary font-bold uppercase tracking-widest mt-1">${c.nivel_nome}</p></div><i class="fa-solid fa-chevron-right text-gray-600"></i></div>`);
+            },
+
+            async createCharacter() {
+                if(this.updatePoints() < 0) return alert("Pontos insuficientes!");
+                const data = { user_id: App.user.id, name: document.getElementById('new-name').value, forca: this.newChar.f, habilidade: this.newChar.h, resistencia: this.newChar.r, armadura: this.newChar.a, poder_de_fogo: this.newChar.pdf, biografia: document.getElementById('new-bio').value, vantagens: this.newChar.vantagens.join(', '), desvantagens: this.newChar.desvantagens.join(', ') };
+                if ((await App.fetchAPI('/api/characters', data)).success) { this.loadChars(); this.resetNewChar(); }
+            }
+        };
+
+        const Hub = {
+            async open(charId) {
+                App.showView('view-hub'); App.char = await App.fetchAPI(`/api/character/${charId}`, null, 'GET');
+                document.getElementById('hub-char-name').innerText = App.char.name;
+                const stories = await App.fetchAPI(`/api/characters/${charId}/stories`, null, 'GET');
+                const list = document.getElementById('hub-stories-list'); list.innerHTML = '';
+                stories.forEach(s => list.innerHTML += `<div class="bg-gray-800 p-4 rounded-lg border border-gray-700 hover:border-rpg-primary cursor-pointer flex justify-between items-center transition active:scale-95 shadow mb-2" onclick="Table.init(${s.id}, '${s.title}')"><span class="text-xs font-bold uppercase tracking-tight">${s.title}</span><div class="bg-gray-900 px-3 py-2 rounded"><i class="fa-solid fa-play text-rpg-primary"></i></div></div>`);
+                this.loadLores(); this.switchTab('select');
+            },
+            switchTab(t) {
+                document.getElementById('lore-tab-select').classList.toggle('hidden', t !== 'select');
+                document.getElementById('lore-tab-create').classList.toggle('hidden', t !== 'create');
+                document.getElementById('tab-btn-select').className = t === 'select' ? 'flex-1 bg-gray-600 text-white text-[10px] md:text-xs font-black py-3 rounded uppercase transition shadow' : 'flex-1 text-gray-400 text-[10px] md:text-xs font-black py-3 rounded uppercase transition hover:text-white bg-transparent';
+                document.getElementById('tab-btn-create').className = t === 'create' ? 'flex-1 bg-gray-600 text-white text-[10px] md:text-xs font-black py-3 rounded uppercase transition shadow' : 'flex-1 text-gray-400 text-[10px] md:text-xs font-black py-3 rounded uppercase transition hover:text-white bg-transparent';
+            },
+            async loadLores() {
+                App.lores = await App.fetchAPI(`/api/lores/${App.user.id}`, null, 'GET');
+                const sel = document.getElementById('lore-author'); sel.innerHTML = `<option value="system">SISTEMA (OFICIAIS)</option><option value="mine">MEUS CENÁRIOS</option>`;
+                for (const u in App.lores.community) sel.innerHTML += `<option value="comm_${u}">COMUNIDADE: ${u.toUpperCase()}</option>`;
+                this.updateDropdown();
+            },
+            updateDropdown() {
+                const aut = document.getElementById('lore-author').value; const sel = document.getElementById('lore-select'); sel.innerHTML = '';
+                let list = (aut === 'system') ? App.lores.system : (aut === 'mine' ? App.lores.mine : App.lores.community[aut.replace('comm_', '')] || []);
+                list.forEach(l => sel.innerHTML += `<option value="${l.id}">${l.title.toUpperCase()}</option>`);
+                this.previewLore();
+            },
+            previewLore() {
+                const aut = document.getElementById('lore-author').value, lid = document.getElementById('lore-select').value;
+                let list = (aut === 'system') ? App.lores.system : (aut === 'mine' ? App.lores.mine : App.lores.community[aut.replace('comm_', '')] || []);
+                const lore = list.find(l => l.id == lid); document.getElementById('lore-preview').innerHTML = lore ? lore.description : 'Selecione um cenário acima.';
+            },
+            async saveLore() {
+                const res = await App.fetchAPI('/api/lores', { user_id: App.user.id, title: document.getElementById('custom-lore-title').value, description: document.getElementById('custom-lore-desc').value, is_public: document.getElementById('custom-lore-public').checked });
+                if(res.success) { this.loadLores(); this.switchTab('select'); document.getElementById('custom-lore-title').value = ''; document.getElementById('custom-lore-desc').value = ''; }
+            },
+            async startStory() {
+                const t = document.getElementById('new-story-title').value.trim(); if(!t) return alert("A sua jornada precisa de um título!");
+                const r = await App.fetchAPI('/api/stories', { character_id: App.char.id, title: t, lore_inicial: document.getElementById('lore-preview').innerText });
+                if(r.success) Table.init(r.story_id, t);
+            }
+        };
+
+        const Table = {
+            async init(sid, title) {
+                App.story = sid; App.showView('view-game'); document.getElementById('chat').innerHTML = ''; document.getElementById('game-story-title').innerText = title;
+                this.updateFicha(); this.updateContext();
+                
+                const h = await App.fetchAPI(`/api/story/${sid}/chat`, null, 'GET');
+                
+                if(!h.length) {
+                    this.printChat('system', 'O Mestre está preparando o cenário...');
+                    this.startAdventureIntro();
+                } else {
+                    h.forEach(m => this.printChat(m.role, m.content, m.dice_result));
+                }
+            },
+            async updateFicha() {
+                App.char = await App.fetchAPI(`/api/character/${App.char.id}`, null, 'GET'); const c = App.char;
+                document.getElementById('game-char-name').innerText = c.name; document.getElementById('game-char-lvl-name').innerText = c.nivel_nome; document.getElementById('game-char-lvl-val').innerText = `Nível ${c.nivel_val}`;
+                document.getElementById('game-pv').innerText = c.pontos_vida; document.getElementById('game-pm').innerText = c.pontos_magia; document.getElementById('game-pe').innerText = c.pontos_experiencia;
+                document.getElementById('game-avail-pts').innerText = `${c.pontos_disponiveis} PTS`;
+                document.getElementById('game-f').innerText = c.forca; document.getElementById('game-h').innerText = c.habilidade; document.getElementById('game-r').innerText = c.resistencia; document.getElementById('game-a').innerText = c.armadura; document.getElementById('game-pdf').innerText = c.poder_de_fogo;
+                document.getElementById('game-vant').innerText = c.vantagens || '-'; document.getElementById('game-desv').innerText = c.desvantagens || '-';
+                document.getElementById('btn-evolve').disabled = c.pontos_experiencia < 10;
+            },
+            async evolve() { if((await App.fetchAPI('/api/character/evolve', {character_id: App.char.id})).success) this.updateFicha(); },
+            async increaseAttr(a) { if((await App.fetchAPI('/api/character/increase-attribute', {character_id: App.char.id, attr: a})).success) this.updateFicha(); },
+            openShop() {
+                const m = document.getElementById('shop-modal'), l = document.getElementById('shop-list'); m.classList.remove('hidden'); l.innerHTML = '';
+                Object.values(App.rules.vantagens).forEach(r => l.innerHTML += `<div class="bg-gray-800 p-4 rounded-lg border border-gray-700 flex flex-col md:flex-row justify-between items-start md:items-center hover:border-rpg-primary transition gap-3"><div class="pr-0 md:pr-4"><b class="text-sm text-white uppercase block mb-1">${r.name} <span class="text-green-400">(${r.cost} pt)</span></b><p class="text-xs text-gray-400 leading-tight">${r.description}</p></div><button onclick="Table.buyTrait('${r.name}')" class="bg-green-600 px-5 py-3 md:py-2 rounded font-black uppercase active:scale-95 transition text-xs w-full md:w-auto shadow-lg shrink-0">Comprar</button></div>`);
+            },
+            closeShop() { document.getElementById('shop-modal').classList.add('hidden'); },
+            async buyTrait(t) { if((await App.fetchAPI('/api/character/buy-trait', {character_id: App.char.id, traitName: t})).success) { this.updateFicha(); this.closeShop(); } },
+            
+            printChat(role, text, dice = null) {
+                const chat = document.getElementById('chat');
+                const div = document.createElement('div');
+                
+                let fmt = text.replace(/\*\*(.*?)\*\*/g, '<b class="text-white">$1</b>').replace(/\n/g, '<br>');
+                if(role==='system') div.innerHTML = `<div class="text-center my-4"><span class="bg-gray-800 text-gray-400 text-[10px] md:text-xs px-4 py-2 rounded-full border border-gray-700 uppercase font-bold tracking-widest shadow block mx-auto w-max max-w-full truncate">${text}</span></div>`;
+                else if(role==='user') div.innerHTML = `<div class="flex justify-end my-3"><div class="bg-gray-800 border-l-2 border-blue-500 p-4 rounded-lg shadow-lg text-blue-50 max-w-[90%] md:max-w-[80%] text-sm shadow-md">${text}</div></div>`;
+                else div.innerHTML = `<div class="flex justify-start my-3"><div class="bg-rpg-panel border-l-2 border-rpg-primary p-5 rounded-lg border border-gray-800 max-w-[95%] md:max-w-[85%] shadow-xl">${dice ? `<div class="text-[10px] text-gray-500 mb-3 border-b border-gray-800 pb-2 font-mono uppercase tracking-widest font-bold"><i class="fa-solid fa-dice text-rpg-primary mr-1"></i> Rolagem: <span class="text-white">${dice}</span></div>` : ''}<p class="text-gray-300 text-sm leading-relaxed">${fmt}</p></div></div>`;
+                
+                chat.appendChild(div);
+                chat.scrollTop = chat.scrollHeight;
+            },
+            
+            async startAdventureIntro() {
+                const btn = document.getElementById('btn-enviar');
+                btn.disabled = true;
+                document.getElementById('thinking-indicator').classList.remove('hidden');
+                
+                const r = await App.fetchAPI('/api/adventure/start', { character_id: App.char.id, story_id: App.story });
+                
+                btn.disabled = false;
+                document.getElementById('thinking-indicator').classList.add('hidden');
+                
+                if(r.success) { 
+                    this.printChat('ai', r.narration); 
+                } else {
+                    this.printChat('system', 'Houve um distúrbio na Força. Tente recarregar a página.');
+                }
+            },
+
+            async sendAction() {
+                const inp = document.getElementById('userAction'); const act = inp.value.trim(); if(!act) return;
+                this.printChat('user', act); inp.value = ''; const btn = document.getElementById('btn-enviar'); const old = btn.innerHTML;
+                btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-lg"></i>'; document.getElementById('thinking-indicator').classList.remove('hidden');
+                
+                const r = await App.fetchAPI('/api/adventure/action', { character_id: App.char.id, story_id: App.story, user_action: act, usar_ataque_especial: document.getElementById('chk-especial').checked, usar_acerto_critico: document.getElementById('chk-critico').checked });
+                
+                btn.disabled = false; btn.innerHTML = old; document.getElementById('thinking-indicator').classList.add('hidden');
+                document.getElementById('chk-especial').checked = false; document.getElementById('chk-critico').checked = false;
+                if(r.success) { this.printChat('ai', r.narration, `DADO: ${r.stats_update.dado} | FA: ${r.stats_update.fa}`); this.updateFicha(); this.updateContext(); }
+            },
+            async updateContext() {
+                const r = await App.fetchAPI(`/api/story/${App.story}/context-status`, null, 'GET');
+                document.getElementById('context-bar').style.width = r.percentage + '%'; document.getElementById('context-text').innerText = `${r.cycle}/12`;
+            },
+            async heal() { if((await App.fetchAPI('/api/adventure/recover', {character_id: App.char.id})).success) this.updateFicha(); }
+        };
+
+        window.App = App; window.Auth = Auth; window.Admin = Admin; window.Game = Game; window.Hub = Hub; window.Table = Table;
+    </script>
+</body>
+</html>
+

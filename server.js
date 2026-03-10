@@ -11,7 +11,9 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static('/opt/rpg-3det/public'));
 
+// IP do seu Ollama Local
 const OLLAMA_URL = 'http://192.168.1.210:11434/api/generate';
+
 const hashPassword = (password) => crypto.createHash('sha256').update(password).digest('hex');
 const rolarDadoReal = () => crypto.randomInt(1, 7);
 const calcularPVPM = (r) => (r > 0 ? r * 5 : 1);
@@ -67,7 +69,6 @@ const db = new sqlite3.Database('./rpg.db', (err) => {
         db.run(`CREATE TABLE IF NOT EXISTS enemies (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, f INTEGER, h INTEGER, r INTEGER, a INTEGER, pdf INTEGER, pv INTEGER, pm INTEGER, traits TEXT, description TEXT)`);
         db.run(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`);
         
-        // Apenas lê do banco, o Script Semeador é quem faz o INSERT
         loadTraitsToMemory();
     });
 });
@@ -99,6 +100,17 @@ app.get('/api/system/traits', (req, res) => res.json({ vantagens: sysTraits.vant
 app.get('/api/system/enemies', (req, res) => db.all("SELECT * FROM enemies", (err, rows) => res.json(rows || [])));
 app.get('/api/system/settings', (req, res) => db.all("SELECT * FROM settings", (err, rows) => res.json(rows || [])));
 
+// Nova rota para listar os modelos dinamicamente do Ollama local
+app.get('/api/system/models', isAdmin, async (req, res) => {
+    try {
+        const response = await axios.get('http://192.168.1.210:11434/api/tags');
+        res.json({ success: true, models: response.data.models });
+    } catch (error) {
+        console.error("Erro ao buscar modelos do Ollama:", error.message);
+        res.json({ success: false, models: [] });
+    }
+});
+
 app.post('/api/admin/traits', isAdmin, (req, res) => {
     const { type, name, cost, description } = req.body;
     db.run("INSERT INTO traits (type, name, cost, description) VALUES (?, ?, ?, ?)", [type, name, cost, description], () => { loadTraitsToMemory(); res.json({ success: true }); });
@@ -106,8 +118,9 @@ app.post('/api/admin/traits', isAdmin, (req, res) => {
 app.delete('/api/admin/traits/:id', isAdmin, (req, res) => {
     db.run("DELETE FROM traits WHERE id = ?", [req.params.id], () => { loadTraitsToMemory(); res.json({ success: true }); });
 });
+
 app.post('/api/admin/settings', isAdmin, (req, res) => {
-    db.run("UPDATE settings SET value = ? WHERE key = ?", [req.body.value, req.body.key], () => res.json({ success: true }));
+    db.run("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", [req.body.key, req.body.value], () => res.json({ success: true }));
 });
 
 app.post('/api/admin/enemies', isAdmin, (req, res) => {
@@ -193,18 +206,36 @@ app.post('/api/adventure/action', async (req, res) => {
         const fa = char.forca + char.habilidade + dado + bonus;
         
         db.get(`SELECT summary_content FROM history_summary WHERE story_id = ? ORDER BY id DESC LIMIT 1`, [b.story_id], async (err, sum) => {
-            db.get("SELECT value FROM settings WHERE key = 'ai_prompt'", async (err, promptSetting) => {
-                let p = promptSetting ? promptSetting.value : "Mestre 3D&T Alpha.\nHerói: {HERO_STATS}\nAção: {ACTION}\nDado: {DICE}, FA: {FA}";
+            
+            db.all("SELECT key, value FROM settings WHERE key IN ('ai_prompt', 'ai_model')", async (err, settingsRows) => {
+                let p = "Mestre 3D&T Alpha.\nHerói: {HERO_STATS}\nAção: {ACTION}\nDado: {DICE}, FA: {FA}";
+                let modelToUse = "llama3.2:latest"; 
+
+                if (settingsRows) {
+                    const promptRow = settingsRows.find(s => s.key === 'ai_prompt');
+                    if (promptRow) p = promptRow.value;
+                    
+                    const modelRow = settingsRows.find(s => s.key === 'ai_model');
+                    if (modelRow && modelRow.value.trim() !== '') modelToUse = modelRow.value.trim();
+                }
+
                 let promptFmt = p.replace('{HERO_STATS}', `${char.name} (F${char.forca} H${char.habilidade} R${char.resistencia} A${char.armadura} PdF${char.poder_de_fogo}). Regras: ${gerarContextoDeRegras(char.vantagens, char.desvantagens)}. Bio: ${char.biografia}.`).replace('{MEMORY}', sum?.summary_content || "Início").replace('{DICE}', dado).replace('{FA}', fa).replace('{ACTION}', b.user_action);
 
                 try {
-                    const ai = await axios.post(OLLAMA_URL, { model: 'llama3.2', prompt: promptFmt, stream: false, options: { num_thread: 8 } });
+                    const ai = await axios.post(OLLAMA_URL, { model: modelToUse, prompt: promptFmt, stream: false, options: { num_thread: 8 } });
                     db.run(`INSERT INTO history_full (story_id, role, content) VALUES (?, 'user', ?)`, [b.story_id, b.user_action]);
                     db.run(`INSERT INTO history_full (story_id, role, content, dice_result) VALUES (?, 'ai', ?, ?)`, [b.story_id, ai.data.response, `D:${dado} FA:${fa}`], function() {
                         db.get(`SELECT COUNT(*) as c FROM history_full WHERE story_id = ? AND role != 'system'`, [b.story_id], (err, r) => { if (r && r.c > 0 && r.c % 12 === 0) db.run(`UPDATE characters SET pontos_experiencia = pontos_experiencia + 1 WHERE id = ?`, [b.character_id]); });
                     });
                     res.json({ success: true, narration: ai.data.response, stats_update: { fa, dado } });
-                } catch (e) { res.status(500).json({ error: "Erro Ollama" }); }
+                } catch (e) { 
+                    // LOG PODEROSO PARA INVESTIGAÇÃO NO TERMINAL
+                    console.error("=============== ERRO NO OLLAMA (AÇÃO) ===============");
+                    console.error("Modelo solicitado:", modelToUse);
+                    console.error("Detalhes do erro:", e.response ? e.response.data : e.message);
+                    console.error("=====================================================");
+                    res.status(500).json({ error: "Erro Ollama: Verifique o terminal do servidor." }); 
+                }
             });
         });
     });
@@ -214,8 +245,19 @@ app.post('/api/adventure/start', async (req, res) => {
     const { character_id, story_id } = req.body;
     db.get(`SELECT * FROM characters WHERE id = ?`, [character_id], async (err, char) => {
         db.get(`SELECT lore_inicial FROM stories WHERE id = ?`, [story_id], async (err, story) => {
-            db.get("SELECT value FROM settings WHERE key = 'ai_prompt'", async (err, promptSetting) => {
-                let sysPrompt = promptSetting ? promptSetting.value : "Você é o Mestre de Jogo do sistema 3D&T Alpha.";
+            
+            db.all("SELECT key, value FROM settings WHERE key IN ('ai_prompt', 'ai_model')", async (err, settingsRows) => {
+                let sysPrompt = "Você é o Mestre de Jogo do sistema 3D&T Alpha.";
+                let modelToUse = "llama3.2:latest"; 
+
+                if (settingsRows) {
+                    const promptRow = settingsRows.find(s => s.key === 'ai_prompt');
+                    if (promptRow) sysPrompt = promptRow.value;
+                    
+                    const modelRow = settingsRows.find(s => s.key === 'ai_model');
+                    if (modelRow && modelRow.value.trim() !== '') modelToUse = modelRow.value.trim();
+                }
+
                 let promptIntro = `${sysPrompt}\n\nVocê precisa iniciar uma nova campanha de RPG para este único jogador.\n` +
                                   `Herói: ${char.name} (F${char.forca} H${char.habilidade} R${char.resistencia} A${char.armadura} PdF${char.poder_de_fogo}).\n` +
                                   `Regras/Habilidades: ${gerarContextoDeRegras(char.vantagens, char.desvantagens)}.\n` +
@@ -226,11 +268,16 @@ app.post('/api/adventure/start', async (req, res) => {
                                   `NÃO role dados, NÃO jogue pelo jogador. Apenas termine a narração perguntando: "O que você faz?".`;
 
                 try {
-                    const ai = await axios.post(OLLAMA_URL, { model: 'llama3.2', prompt: promptIntro, stream: false, options: { num_thread: 8 } });
+                    const ai = await axios.post(OLLAMA_URL, { model: modelToUse, prompt: promptIntro, stream: false, options: { num_thread: 8 } });
                     db.run(`INSERT INTO history_full (story_id, role, content) VALUES (?, 'ai', ?)`, [story_id, ai.data.response]);
                     res.json({ success: true, narration: ai.data.response });
                 } catch (e) { 
-                    res.status(500).json({ error: "Erro ao gerar introdução da aventura no Ollama." }); 
+                    // LOG PODEROSO PARA INVESTIGAÇÃO NO TERMINAL
+                    console.error("============= ERRO NO OLLAMA (INTRODUÇÃO) =============");
+                    console.error("Modelo solicitado:", modelToUse);
+                    console.error("Detalhes do erro:", e.response ? e.response.data : e.message);
+                    console.error("=======================================================");
+                    res.status(500).json({ error: "Erro ao gerar introdução no Ollama. Verifique o terminal." }); 
                 }
             });
         });
@@ -246,5 +293,3 @@ app.post('/api/adventure/recover', (req, res) => {
 });
 
 app.listen(PORT, () => console.log(`Servidor RPG ativo na porta ${PORT}`));
-
-

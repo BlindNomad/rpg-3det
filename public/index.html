@@ -220,13 +220,22 @@
                     <button onclick="Admin.switchTab('enemies')" class="shrink-0 text-left p-3 md:p-2 bg-gray-800 md:bg-transparent rounded text-[10px] md:text-xs font-bold hover:bg-gray-800 uppercase focus:text-rpg-primary border border-gray-700 md:border-none">Bestiário</button>
                 </aside>
                 <main class="flex-1 p-4 md:p-6 overflow-y-auto">
-                    <!-- Tab IA -->
-                    <div id="admin-tab-ai" class="admin-tab flex flex-col h-full"><textarea id="admin-ai-prompt" class="flex-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-4 text-xs text-green-400 font-mono outline-none resize-none min-h-[200px] mb-4 shadow-inner"></textarea><button onclick="Admin.saveSettings()" class="bg-blue-600 px-6 py-4 rounded-lg font-black text-xs uppercase shadow-lg active:scale-95 shrink-0">Salvar Prompt no Banco</button></div>
+                    <!-- Tab IA (Atualizada com Campo de Modelo) -->
+                    <div id="admin-tab-ai" class="admin-tab flex flex-col h-full">
+                        <div class="flex items-center gap-2 mb-3 bg-gray-900 p-3 rounded-lg border border-gray-800">
+                            <i class="fa-solid fa-microchip text-gray-500"></i>
+                            <select id="admin-ai-model" class="w-full md:w-1/2 bg-gray-800 border border-gray-700 rounded-lg p-2 text-xs text-white outline-none focus:border-rpg-primary shadow-inner">
+                                <option value="">Carregando...</option>
+                            </select>
+                        </div>
+                        <textarea id="admin-ai-prompt" class="flex-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-4 text-xs text-green-400 font-mono outline-none resize-none min-h-[200px] mb-4 shadow-inner"></textarea>
+                        <button onclick="Admin.saveSettings()" class="bg-blue-600 px-6 py-4 rounded-lg font-black text-xs uppercase shadow-lg active:scale-95 shrink-0">Salvar Configurações de IA</button>
+                    </div>
                     
                     <!-- Tab Habilidades -->
                     <div id="admin-tab-traits" class="admin-tab hidden"><div class="bg-gray-900 p-4 rounded-lg border border-gray-800 mb-6 flex flex-col gap-3 shadow-inner"><select id="adm-trait-type" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><option value="vantagem">Vantagem</option><option value="desvantagem">Desvantagem</option></select><input type="text" id="adm-trait-name" placeholder="Nome" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><input type="number" id="adm-trait-cost" placeholder="Custo (ex: 1 ou -1)" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><input type="text" id="adm-trait-desc" placeholder="Descrição da Regra" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><button onclick="Admin.addTrait()" class="bg-green-600 py-3 rounded-lg font-black text-xs uppercase text-white hover:bg-green-500 active:scale-95 mt-2">Adicionar Habilidade ao DB</button></div><div id="admin-traits-list" class="space-y-2"></div></div>
                     
-                    <!-- Tab Bestiário (Corrigido com Form) -->
+                    <!-- Tab Bestiário -->
                     <div id="admin-tab-enemies" class="admin-tab hidden">
                         <div class="bg-gray-900 p-4 rounded-lg border border-gray-800 mb-6 flex flex-col gap-3 shadow-inner">
                             <input type="text" id="adm-en-name" placeholder="Nome do Monstro" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none">
@@ -284,22 +293,50 @@
             openPanel() { document.getElementById('view-admin').classList.remove('hidden'); this.load(); },
             closePanel() { document.getElementById('view-admin').classList.add('hidden'); },
             switchTab(t) { document.querySelectorAll('.admin-tab').forEach(e => e.classList.add('hidden')); document.getElementById(`admin-tab-${t}`).classList.remove('hidden'); },
+            
+            // Carrega as configurações (Prompt e Modelo)
             async load() {
-                const s = await App.fetchAPI('/api/system/settings', null, 'GET'); document.getElementById('admin-ai-prompt').value = s.find(i=>i.key==='ai_prompt')?.value || '';
+                const s = await App.fetchAPI('/api/system/settings', null, 'GET'); 
+                document.getElementById('admin-ai-prompt').value = s.find(i=>i.key==='ai_prompt')?.value || '';
+                const savedModel = s.find(i=>i.key==='ai_model')?.value || 'llama3.2:latest';
+                
+                // Buscar modelos disponíveis no Ollama e montar o Dropdown
+                const selModel = document.getElementById('admin-ai-model');
+                selModel.innerHTML = '<option value="">Carregando modelos do Ollama...</option>';
+                const modelsRes = await App.fetchAPI('/api/system/models', null, 'GET');
+                
+                selModel.innerHTML = '';
+                if (modelsRes && modelsRes.models && modelsRes.models.length > 0) {
+                    modelsRes.models.forEach(m => {
+                        const isSelected = (m.name === savedModel) ? 'selected' : '';
+                        const sizeGB = (m.size / 1024 / 1024 / 1024).toFixed(1);
+                        selModel.innerHTML += `<option value="${m.name}" ${isSelected}>${m.name} (${sizeGB} GB)</option>`;
+                    });
+                    // Se o modelo salvo não estiver na lista do Ollama (foi desinstalado, por ex)
+                    if (!modelsRes.models.find(m => m.name === savedModel)) {
+                        selModel.innerHTML += `<option value="${savedModel}" selected>${savedModel} (Offline/Não encontrado)</option>`;
+                    }
+                } else {
+                    selModel.innerHTML = `<option value="${savedModel}" selected>${savedModel} (Ollama Indisponível no momento)</option>`;
+                }
                 
                 const t = await App.fetchAPI('/api/system/traits', null, 'GET'); const tl = document.getElementById('admin-traits-list'); tl.innerHTML='';
                 Object.values(t.vantagens).forEach(v => tl.innerHTML += `<div class="flex justify-between items-center bg-gray-800 p-3 text-[10px] md:text-xs rounded-lg border border-gray-700"><span class="text-green-400 font-bold">[VANT] ${v.name}</span><button onclick="Admin.delTrait(${v.id})" class="text-red-500 hover:text-red-400 bg-gray-900 px-3 py-1 rounded"><i class="fa-solid fa-trash"></i></button></div>`);
                 Object.values(t.desvantagens).forEach(v => tl.innerHTML += `<div class="flex justify-between items-center bg-gray-800 p-3 text-[10px] md:text-xs rounded-lg border border-gray-700"><span class="text-red-400 font-bold">[DESV] ${v.name}</span><button onclick="Admin.delTrait(${v.id})" class="text-red-500 hover:text-red-400 bg-gray-900 px-3 py-1 rounded"><i class="fa-solid fa-trash"></i></button></div>`);
                 
-                // Carregamento do Bestiário corrigido com botão de deletar
                 const e = await App.fetchAPI('/api/system/enemies', null, 'GET'); const el = document.getElementById('admin-enemies-list'); el.innerHTML='';
                 e.forEach(en => el.innerHTML += `<div class="bg-gray-800 p-4 rounded-lg border border-red-900/50 flex justify-between items-start"><div><b class="text-red-400 text-sm uppercase block mb-2 border-b border-gray-700 pb-1">${en.name}</b><p class="text-[10px] text-gray-400 font-mono mb-1">PV:${en.pv} PM:${en.pm}</p><p class="text-[10px] text-gray-400 font-mono">F${en.f} H${en.h} R${en.r} A${en.a} PdF${en.pdf}</p><p class="text-[10px] text-yellow-500 mt-1">${en.traits || ''}</p></div><button onclick="Admin.delEnemy(${en.id})" class="text-gray-500 hover:text-red-500 active:scale-95 transition bg-gray-900 px-3 py-2 rounded"><i class="fa-solid fa-trash"></i></button></div>`);
             },
-            async saveSettings() { await App.fetchAPI('/api/admin/settings', {key: 'ai_prompt', value: document.getElementById('admin-ai-prompt').value}); alert("Gravado no Banco de Dados!"); },
+
+            // Salva tanto o Prompt quanto o Modelo em duas requisições rápidas
+            async saveSettings() { 
+                await App.fetchAPI('/api/admin/settings', {key: 'ai_prompt', value: document.getElementById('admin-ai-prompt').value}); 
+                await App.fetchAPI('/api/admin/settings', {key: 'ai_model', value: document.getElementById('admin-ai-model').value || 'llama3.2'}); 
+                alert("Modelo e Prompt Gravados no Banco!"); 
+            },
+
             async addTrait() { await App.fetchAPI('/api/admin/traits', {type: document.getElementById('adm-trait-type').value, name: document.getElementById('adm-trait-name').value, cost: document.getElementById('adm-trait-cost').value, description: document.getElementById('adm-trait-desc').value}); this.load(); Game.init(); },
             async delTrait(id) { await App.fetchAPI(`/api/admin/traits/${id}`, null, 'DELETE'); this.load(); Game.init(); },
-            
-            // Novas funções para adicionar e remover Monstros do Bestiário
             async addEnemy() {
                 const data = {
                     name: document.getElementById('adm-en-name').value,
@@ -506,7 +543,7 @@
                 if(r.success) { 
                     this.printChat('ai', r.narration); 
                 } else {
-                    this.printChat('system', 'Houve um distúrbio na Força. Tente recarregar a página.');
+                    this.printChat('system', 'Ocorreu um erro ao conectar com o modelo Ollama local.');
                 }
             },
 
@@ -520,6 +557,7 @@
                 btn.disabled = false; btn.innerHTML = old; document.getElementById('thinking-indicator').classList.add('hidden');
                 document.getElementById('chk-especial').checked = false; document.getElementById('chk-critico').checked = false;
                 if(r.success) { this.printChat('ai', r.narration, `DADO: ${r.stats_update.dado} | FA: ${r.stats_update.fa}`); this.updateFicha(); this.updateContext(); }
+                else { this.printChat('system', 'Erro de conexão com o Ollama.'); }
             },
             async updateContext() {
                 const r = await App.fetchAPI(`/api/story/${App.story}/context-status`, null, 'GET');
@@ -532,4 +570,3 @@
     </script>
 </body>
 </html>
-

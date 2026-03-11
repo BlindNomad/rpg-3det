@@ -11,23 +11,25 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static('/opt/rpg-3det/public'));
 
-// IP do seu Ollama Local
 const OLLAMA_URL = 'http://192.168.1.210:11434/api/generate';
-
 const hashPassword = (password) => crypto.createHash('sha256').update(password).digest('hex');
 const rolarDadoReal = () => crypto.randomInt(1, 7);
 const calcularPVPM = (r) => (r > 0 ? r * 5 : 1);
 
 let sysTraits = { vantagens: {}, desvantagens: {} };
+let sysEnemies = []; // NOVA VARIÁVEL GLOBAL PARA O BESTIÁRIO
 
-const loadTraitsToMemory = () => {
+const loadSystemDataToMemory = () => {
     db.all("SELECT * FROM traits", (err, rows) => {
         sysTraits = { vantagens: {}, desvantagens: {} };
         if (rows) rows.forEach(r => {
             if (r.type === 'vantagem') sysTraits.vantagens[r.name] = r;
             else sysTraits.desvantagens[r.name] = r;
         });
-        console.log("Regras carregadas para a memória.");
+    });
+    db.all("SELECT * FROM enemies", (err, rows) => {
+        sysEnemies = rows || [];
+        console.log("Sistema: Regras e Bestiário carregados na memória.");
     });
 };
 
@@ -68,8 +70,8 @@ const db = new sqlite3.Database('./rpg.db', (err) => {
         db.run(`CREATE TABLE IF NOT EXISTS traits (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, name TEXT, cost INTEGER, description TEXT)`);
         db.run(`CREATE TABLE IF NOT EXISTS enemies (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, f INTEGER, h INTEGER, r INTEGER, a INTEGER, pdf INTEGER, pv INTEGER, pm INTEGER, traits TEXT, description TEXT)`);
         db.run(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`);
-        
-        loadTraitsToMemory();
+        db.run(`CREATE TABLE IF NOT EXISTS story_state (id INTEGER PRIMARY KEY AUTOINCREMENT, story_id INTEGER UNIQUE, main_plot TEXT, current_objective TEXT, npcs_json TEXT, FOREIGN KEY(story_id) REFERENCES stories(id))`);
+        loadSystemDataToMemory();
     });
 });
 
@@ -99,37 +101,29 @@ app.post('/api/auth/register', (req, res) => {
 app.get('/api/system/traits', (req, res) => res.json({ vantagens: sysTraits.vantagens, desvantagens: sysTraits.desvantagens }));
 app.get('/api/system/enemies', (req, res) => db.all("SELECT * FROM enemies", (err, rows) => res.json(rows || [])));
 app.get('/api/system/settings', (req, res) => db.all("SELECT * FROM settings", (err, rows) => res.json(rows || [])));
-
-// Nova rota para listar os modelos dinamicamente do Ollama local
 app.get('/api/system/models', isAdmin, async (req, res) => {
     try {
-        const response = await axios.get('http://192.168.1.210:11434/api/tags');
+        const response = await axios.get('http://192.168.1.210:11434/api/tags', { timeout: 10000 });
         res.json({ success: true, models: response.data.models });
-    } catch (error) {
-        console.error("Erro ao buscar modelos do Ollama:", error.message);
-        res.json({ success: false, models: [] });
-    }
+    } catch (error) { res.json({ success: false, models: [] }); }
 });
 
 app.post('/api/admin/traits', isAdmin, (req, res) => {
     const { type, name, cost, description } = req.body;
-    db.run("INSERT INTO traits (type, name, cost, description) VALUES (?, ?, ?, ?)", [type, name, cost, description], () => { loadTraitsToMemory(); res.json({ success: true }); });
+    db.run("INSERT INTO traits (type, name, cost, description) VALUES (?, ?, ?, ?)", [type, name, cost, description], () => { loadSystemDataToMemory(); res.json({ success: true }); });
 });
 app.delete('/api/admin/traits/:id', isAdmin, (req, res) => {
-    db.run("DELETE FROM traits WHERE id = ?", [req.params.id], () => { loadTraitsToMemory(); res.json({ success: true }); });
+    db.run("DELETE FROM traits WHERE id = ?", [req.params.id], () => { loadSystemDataToMemory(); res.json({ success: true }); });
 });
-
 app.post('/api/admin/settings', isAdmin, (req, res) => {
     db.run("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", [req.body.key, req.body.value], () => res.json({ success: true }));
 });
-
 app.post('/api/admin/enemies', isAdmin, (req, res) => {
     const { name, f, h, r, a, pdf, pv, pm, traits, description } = req.body;
-    db.run("INSERT INTO enemies (name, f, h, r, a, pdf, pv, pm, traits, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", 
-    [name, f, h, r, a, pdf, pv, pm, traits, description], () => res.json({ success: true }));
+    db.run("INSERT INTO enemies (name, f, h, r, a, pdf, pv, pm, traits, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [name, f, h, r, a, pdf, pv, pm, traits, description], () => { loadSystemDataToMemory(); res.json({ success: true }); });
 });
 app.delete('/api/admin/enemies/:id', isAdmin, (req, res) => {
-    db.run("DELETE FROM enemies WHERE id = ?", [req.params.id], () => res.json({ success: true }));
+    db.run("DELETE FROM enemies WHERE id = ?", [req.params.id], () => { loadSystemDataToMemory(); res.json({ success: true }); });
 });
 
 app.get('/api/users/:uid/characters', (req, res) => {
@@ -194,6 +188,43 @@ app.get('/api/story/:sid/chat', (req, res) => db.all(`SELECT role, content, dice
 app.get('/api/story/:sid/context-status', (req, res) => {
     db.get(`SELECT COUNT(*) as total FROM history_full WHERE story_id = ? AND role != 'system'`, [req.params.sid], (err, r) => res.json({ total: r?.total||0, cycle: (r?.total||0) % 12, percentage: Math.round((((r?.total||0) % 12) / 12) * 100) }));
 });
+app.get('/api/story/:sid/state', (req, res) => {
+    db.get(`SELECT * FROM story_state WHERE story_id = ?`, [req.params.sid], (err, row) => res.json(row || { main_plot: 'Não definido', current_objective: 'Aguardando', npcs_json: '[]' }));
+});
+
+// Atualizador Fantasma
+async function ghostUpdateStoryState(story_id, char_name, modelToUse) {
+    db.all(`SELECT role, content FROM history_full WHERE story_id = ? ORDER BY id DESC LIMIT 8`, [story_id], async (err, historyRows) => {
+        if (!historyRows || historyRows.length < 2) return;
+        const recentHistory = historyRows.reverse().map(h => `${h.role === 'user' ? 'Jogador' : 'Mestre'}: ${h.content}`).join('\n');
+        
+        db.get(`SELECT * FROM story_state WHERE story_id = ?`, [story_id], async (err, state) => {
+            if (!state) return;
+            const promptUpdate = `Como Roteirista, analise os acontecimentos recentes da aventura.
+Eventos Recentes:
+${recentHistory}
+Estado Atual do Roteiro:
+Objetivo Anterior: ${state.current_objective}
+NPCs Existentes: ${state.npcs_json}
+
+TAREFA: Atualize o roteiro. O objetivo mudou? Alguém morreu? Novos NPCs relevantes surgiram?
+Retorne APENAS JSON válido:
+{
+  "current_objective": "Novo ou atual objetivo curto do herói",
+  "npcs": [
+    {"name": "Nome", "role": "Papel/Relação", "status": "Vivo/Morto/Aliado/Inimigo", "background": "Histórico resumido"}
+  ]
+}`;
+            try {
+                const ai = await axios.post(OLLAMA_URL, { model: modelToUse, prompt: promptUpdate, stream: false, format: "json", options: { num_thread: 8 } }, { timeout: 60000 });
+                let newJsonStr = ai.data.response.replace(/```json/g, '').replace(/```/g, '').trim();
+                let newData = JSON.parse(newJsonStr);
+                if (newData.current_objective && newData.npcs) db.run(`UPDATE story_state SET current_objective = ?, npcs_json = ? WHERE story_id = ?`, [newData.current_objective, JSON.stringify(newData.npcs), story_id]);
+            } catch (e) { console.error("[Ghost Roteirista] Ignorado por lentidão."); }
+        });
+    });
+}
+
 
 app.post('/api/adventure/action', async (req, res) => {
     const b = req.body;
@@ -206,36 +237,38 @@ app.post('/api/adventure/action', async (req, res) => {
         const fa = char.forca + char.habilidade + dado + bonus;
         
         db.get(`SELECT summary_content FROM history_summary WHERE story_id = ? ORDER BY id DESC LIMIT 1`, [b.story_id], async (err, sum) => {
-            
-            db.all("SELECT key, value FROM settings WHERE key IN ('ai_prompt', 'ai_model')", async (err, settingsRows) => {
-                let p = "Mestre 3D&T Alpha.\nHerói: {HERO_STATS}\nAção: {ACTION}\nDado: {DICE}, FA: {FA}";
-                let modelToUse = "llama3.2:latest"; 
+            db.get(`SELECT * FROM story_state WHERE story_id = ?`, [b.story_id], async (err, state) => {
+                db.all("SELECT key, value FROM settings WHERE key IN ('ai_prompt', 'ai_model')", async (err, settingsRows) => {
+                    let p = "Mestre 3D&T Alpha.\nHerói: {HERO_STATS}\nAção: {ACTION}\nDado: {DICE}, FA: {FA}";
+                    let modelToUse = "llama3.2:latest"; 
 
-                if (settingsRows) {
-                    const promptRow = settingsRows.find(s => s.key === 'ai_prompt');
-                    if (promptRow) p = promptRow.value;
-                    
-                    const modelRow = settingsRows.find(s => s.key === 'ai_model');
-                    if (modelRow && modelRow.value.trim() !== '') modelToUse = modelRow.value.trim();
-                }
+                    if (settingsRows) {
+                        const promptRow = settingsRows.find(s => s.key === 'ai_prompt');
+                        if (promptRow) p = promptRow.value;
+                        const modelRow = settingsRows.find(s => s.key === 'ai_model');
+                        if (modelRow && modelRow.value.trim() !== '') modelToUse = modelRow.value.trim();
+                    }
 
-                let promptFmt = p.replace('{HERO_STATS}', `${char.name} (F${char.forca} H${char.habilidade} R${char.resistencia} A${char.armadura} PdF${char.poder_de_fogo}). Regras: ${gerarContextoDeRegras(char.vantagens, char.desvantagens)}. Bio: ${char.biografia}.`).replace('{MEMORY}', sum?.summary_content || "Início").replace('{DICE}', dado).replace('{FA}', fa).replace('{ACTION}', b.user_action);
+                    // A MÁGICA DO BESTIÁRIO AQUI
+                    let bestiarioCtx = sysEnemies.length > 0 ? `\nBESTIÁRIO DO SISTEMA (Monstros Disponíveis): ` + sysEnemies.map(e => `${e.name} (F${e.f} H${e.h} PV:${e.pv})`).join(', ') : '';
+                    let stateContext = state ? `\n--- ESTADO DA CAMPANHA ---\nROTEIRO GLOBAL: ${state.main_plot}\nOBJETIVO ATUAL: ${state.current_objective}\nNPCs CONHECIDOS E STATUS: ${state.npcs_json}${bestiarioCtx}\n--------------------------\n` : '';
 
-                try {
-                    const ai = await axios.post(OLLAMA_URL, { model: modelToUse, prompt: promptFmt, stream: false, options: { num_thread: 8 } });
-                    db.run(`INSERT INTO history_full (story_id, role, content) VALUES (?, 'user', ?)`, [b.story_id, b.user_action]);
-                    db.run(`INSERT INTO history_full (story_id, role, content, dice_result) VALUES (?, 'ai', ?, ?)`, [b.story_id, ai.data.response, `D:${dado} FA:${fa}`], function() {
-                        db.get(`SELECT COUNT(*) as c FROM history_full WHERE story_id = ? AND role != 'system'`, [b.story_id], (err, r) => { if (r && r.c > 0 && r.c % 12 === 0) db.run(`UPDATE characters SET pontos_experiencia = pontos_experiencia + 1 WHERE id = ?`, [b.character_id]); });
-                    });
-                    res.json({ success: true, narration: ai.data.response, stats_update: { fa, dado } });
-                } catch (e) { 
-                    // LOG PODEROSO PARA INVESTIGAÇÃO NO TERMINAL
-                    console.error("=============== ERRO NO OLLAMA (AÇÃO) ===============");
-                    console.error("Modelo solicitado:", modelToUse);
-                    console.error("Detalhes do erro:", e.response ? e.response.data : e.message);
-                    console.error("=====================================================");
-                    res.status(500).json({ error: "Erro Ollama: Verifique o terminal do servidor." }); 
-                }
+                    let promptFmt = p.replace('{HERO_STATS}', `${char.name} (F${char.forca} H${char.habilidade} R${char.resistencia} A${char.armadura} PdF${char.poder_de_fogo}). Regras: ${gerarContextoDeRegras(char.vantagens, char.desvantagens)}. Bio: ${char.biografia}.`).replace('{MEMORY}', (sum?.summary_content || "Início") + stateContext).replace('{DICE}', dado).replace('{FA}', fa).replace('{ACTION}', b.user_action);
+
+                    try {
+                        const ai = await axios.post(OLLAMA_URL, { model: modelToUse, prompt: promptFmt, stream: false, options: { num_thread: 8 } }, { timeout: 180000 });
+                        db.run(`INSERT INTO history_full (story_id, role, content) VALUES (?, 'user', ?)`, [b.story_id, b.user_action]);
+                        db.run(`INSERT INTO history_full (story_id, role, content, dice_result) VALUES (?, 'ai', ?, ?)`, [b.story_id, ai.data.response, `D:${dado} FA:${fa}`], function() {
+                            db.get(`SELECT COUNT(*) as c FROM history_full WHERE story_id = ? AND role != 'system'`, [b.story_id], (err, r) => { 
+                                if (r && r.c > 0 && r.c % 12 === 0) db.run(`UPDATE characters SET pontos_experiencia = pontos_experiencia + 1 WHERE id = ?`, [b.character_id]); 
+                                if (r && r.c > 0 && r.c % 4 === 0) ghostUpdateStoryState(b.story_id, char.name, modelToUse);
+                            });
+                        });
+                        res.json({ success: true, narration: ai.data.response, stats_update: { fa, dado } });
+                    } catch (e) { 
+                        res.status(500).json({ error: "Erro de lentidão ou conexão com o Ollama." }); 
+                    }
+                });
             });
         });
     });
@@ -245,7 +278,6 @@ app.post('/api/adventure/start', async (req, res) => {
     const { character_id, story_id } = req.body;
     db.get(`SELECT * FROM characters WHERE id = ?`, [character_id], async (err, char) => {
         db.get(`SELECT lore_inicial FROM stories WHERE id = ?`, [story_id], async (err, story) => {
-            
             db.all("SELECT key, value FROM settings WHERE key IN ('ai_prompt', 'ai_model')", async (err, settingsRows) => {
                 let sysPrompt = "Você é o Mestre de Jogo do sistema 3D&T Alpha.";
                 let modelToUse = "llama3.2:latest"; 
@@ -253,31 +285,57 @@ app.post('/api/adventure/start', async (req, res) => {
                 if (settingsRows) {
                     const promptRow = settingsRows.find(s => s.key === 'ai_prompt');
                     if (promptRow) sysPrompt = promptRow.value;
-                    
                     const modelRow = settingsRows.find(s => s.key === 'ai_model');
                     if (modelRow && modelRow.value.trim() !== '') modelToUse = modelRow.value.trim();
                 }
 
-                let promptIntro = `${sysPrompt}\n\nVocê precisa iniciar uma nova campanha de RPG para este único jogador.\n` +
-                                  `Herói: ${char.name} (F${char.forca} H${char.habilidade} R${char.resistencia} A${char.armadura} PdF${char.poder_de_fogo}).\n` +
-                                  `Regras/Habilidades: ${gerarContextoDeRegras(char.vantagens, char.desvantagens)}.\n` +
-                                  `História do Herói: ${char.biografia}.\n\n` +
-                                  `Cenário da Aventura: ${story.lore_inicial}\n\n` +
-                                  `TAREFA DO MESTRE: Escreva a introdução épica desta aventura. Descreva de forma imersiva o ambiente e como o herói se encaixa nele. ` +
-                                  `Crie uma situação inicial intrigante ou um problema imediato (um gancho) para o herói resolver. ` +
-                                  `NÃO role dados, NÃO jogue pelo jogador. Apenas termine a narração perguntando: "O que você faz?".`;
+                const scriptPrompt = `Você é um roteirista de RPG. Baseado no cenário: "${story.lore_inicial}" e no herói: "${char.name}" (${char.biografia}), crie o roteiro inicial.
+É OBRIGATÓRIO CRIAR NO MÍNIMO 3 NPCS DIFERENTES (Exemplo: Um vilão, um aliado e uma pessoa aleatória no cenário).
+Você DEVE retornar APENAS um objeto JSON estrito com o seguinte formato:
+{
+  "main_plot": "Resumo do enredo com Início, Meio e Fim planejado",
+  "current_objective": "O gancho inicial.",
+  "npcs": [
+    {"name": "Nome 1", "role": "Vilão Principal", "status": "Vivo", "background": "História dele"},
+    {"name": "Nome 2", "role": "Aliado Local", "status": "Vivo", "background": "História dele"},
+    {"name": "Nome 3", "role": "Vítima/Neutro", "status": "Desconhecido", "background": "História dele"}
+  ]
+}`;
+                
+                let stateJson = { main_plot: story.lore_inicial, current_objective: "Sobreviver ao início", npcs_json: "[]" };
+                
+                try {
+                    console.log(`[Roteirista] Criando o script base para a história #${story_id}...`);
+                    const scriptReq = await axios.post(OLLAMA_URL, { model: modelToUse, prompt: scriptPrompt, stream: false, format: "json", options: { num_thread: 8 } }, { timeout: 180000 });
+                    let cleanStr = scriptReq.data.response.replace(/```json/g, '').replace(/```/g, '').trim();
+                    let parsedScript = JSON.parse(cleanStr);
+                    if(parsedScript.main_plot) {
+                        stateJson.main_plot = parsedScript.main_plot;
+                        stateJson.current_objective = parsedScript.current_objective || "Iniciar a aventura";
+                        stateJson.npcs_json = JSON.stringify(parsedScript.npcs || []);
+                    }
+                } catch(e) { console.error("[Roteirista] Falha ao gerar JSON. Usando fallback.", e.message); }
+
+                db.run(`INSERT INTO story_state (story_id, main_plot, current_objective, npcs_json) VALUES (?, ?, ?, ?)`, [story_id, stateJson.main_plot, stateJson.current_objective, stateJson.npcs_json]);
+
+                let bestiarioCtx = sysEnemies.length > 0 ? `\nBESTIÁRIO DISPONÍVEL (Inimigos do Sistema): ` + sysEnemies.map(e => `${e.name} (F${e.f} H${e.h} R${e.r} A${e.a} PdF${e.pdf} PV:${e.pv} PM:${e.pm} | ${e.traits})`).join(', ') : '';
+                
+                let promptIntro = `${sysPrompt}\n\nVocê precisa narrar a introdução de uma campanha de RPG.\n` +
+                                  `Herói: ${char.name} (F${char.forca} H${char.habilidade} R${char.resistencia} A${char.armadura} PdF${char.poder_de_fogo}). Bio: ${char.biografia}.\n\n` +
+                                  `--- ROTEIRO DA CAMPANHA ---\n` +
+                                  `Enredo Geral: ${stateJson.main_plot}\n` +
+                                  `Objetivo Imediato da Primeira Cena: ${stateJson.current_objective}\n` +
+                                  `NPCs criados para a área: ${stateJson.npcs_json}\n` +
+                                  `${bestiarioCtx}\n\n` +
+                                  `TAREFA: Escreva a introdução imersiva. Siga o roteiro acima. Coloque o herói de frente ao Objetivo Imediato ou introduza um dos NPCs/Inimigos. Termine perguntando: "O que você faz?".`;
 
                 try {
-                    const ai = await axios.post(OLLAMA_URL, { model: modelToUse, prompt: promptIntro, stream: false, options: { num_thread: 8 } });
+                    console.log(`[Narrador] Lendo script e escrevendo introdução para a história #${story_id}...`);
+                    const ai = await axios.post(OLLAMA_URL, { model: modelToUse, prompt: promptIntro, stream: false, options: { num_thread: 8 } }, { timeout: 180000 });
                     db.run(`INSERT INTO history_full (story_id, role, content) VALUES (?, 'ai', ?)`, [story_id, ai.data.response]);
                     res.json({ success: true, narration: ai.data.response });
                 } catch (e) { 
-                    // LOG PODEROSO PARA INVESTIGAÇÃO NO TERMINAL
-                    console.error("============= ERRO NO OLLAMA (INTRODUÇÃO) =============");
-                    console.error("Modelo solicitado:", modelToUse);
-                    console.error("Detalhes do erro:", e.response ? e.response.data : e.message);
-                    console.error("=======================================================");
-                    res.status(500).json({ error: "Erro ao gerar introdução no Ollama. Verifique o terminal." }); 
+                    res.status(500).json({ error: "A IA demorou muito para responder ou ocorreu um erro." }); 
                 }
             });
         });

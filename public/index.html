@@ -12,24 +12,13 @@
         ::-webkit-scrollbar-track { background: transparent; } 
         ::-webkit-scrollbar-thumb { background: #d92525; border-radius: 4px; }
         .bg-pattern { background-image: url('data:image/svg+xml,%3Csvg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="%23ffffff" fill-opacity="0.03"%3E%3Ccircle cx="3" cy="3" r="3"/%3E%3C/g%3E%3C/svg%3E'); }
-        .dots-anim::after { content: '.'; animation: dots 1.5s steps(5, end) infinite; }
-        @keyframes dots { 0%, 20% { content: '.'; } 40% { content: '..'; } 60% { content: '...'; } 80%, 100% { content: ''; } }
-        
         .h-dynamic { height: 100vh; height: 100dvh; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
         @media (max-width: 767px) {
-            .mobile-sidebar { 
-                position: fixed; left: -100%; top: 0; bottom: 0; width: 85%; max-width: 320px; 
-                z-index: 100; transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); 
-                background-color: #1e1e24; box-shadow: 10px 0 30px rgba(0,0,0,0.8); 
-            }
+            .mobile-sidebar { position: fixed; left: -100%; top: 0; bottom: 0; width: 85%; max-width: 320px; z-index: 100; transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); background-color: #1e1e24; box-shadow: 10px 0 30px rgba(0,0,0,0.8); }
             .mobile-sidebar.open { left: 0; }
-            .sidebar-overlay { 
-                display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); 
-                z-index: 90; backdrop-filter: blur(2px); 
-            }
+            .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 90; backdrop-filter: blur(2px); }
             .sidebar-overlay.open { display: block; }
         }
     </style>
@@ -56,20 +45,16 @@
                 <button onclick="Auth.logout()" class="bg-gray-800 md:bg-transparent text-gray-300 hover:text-white uppercase text-[10px] md:text-xs font-bold px-3 py-2 rounded md:p-0"><i class="fa-solid fa-right-from-bracket md:hidden"></i><span class="hidden md:inline"> Sair</span></button>
             </div>
         </div>
-        
         <div class="flex flex-col md:flex-row gap-4 md:gap-6 flex-1 overflow-hidden">
             <div class="w-full md:w-1/4 bg-rpg-panel border border-gray-800 rounded-lg p-3 md:p-4 overflow-y-auto shrink-0 max-h-[30vh] md:max-h-full" id="char-list"></div>
-            
             <div class="flex-1 bg-rpg-panel border border-gray-800 rounded-lg p-4 md:p-6 flex flex-col overflow-y-auto">
                 <div class="flex justify-between items-end mb-4 border-b border-gray-700 pb-2 shrink-0">
                     <h3 class="text-md md:text-lg font-black text-rpg-primary uppercase">Novo Personagem</h3>
                     <span id="points-display" class="text-[10px] md:text-xs font-black bg-gray-900 px-3 py-1.5 rounded border border-gray-700 text-green-400 shadow-inner">5 PONTOS</span>
                 </div>
-                
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 flex-1">
                     <div class="flex flex-col gap-3 md:gap-4">
                         <input type="text" id="new-name" placeholder="Nome do Herói" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 text-white outline-none focus:border-rpg-primary text-sm shadow-inner">
-                        
                         <div class="flex flex-wrap justify-center gap-2 bg-gray-900 p-3 rounded-lg border border-gray-800 shadow-inner">
                             <div class="flex flex-col items-center bg-gray-800 p-2 rounded-lg border border-gray-700 w-[60px] sm:w-[70px]"><span class="text-[9px] text-gray-400 font-bold mb-1 uppercase">Força</span><div class="flex items-center gap-1 sm:gap-2"><button onclick="Game.changeAttr('f', -1)" class="text-red-400 active:scale-95"><i class="fa-solid fa-minus"></i></button><span id="val-f" class="text-white font-bold text-sm w-3 sm:w-4 text-center">0</span><button onclick="Game.changeAttr('f', 1)" class="text-green-400 active:scale-95"><i class="fa-solid fa-plus"></i></button></div></div>
                             <div class="flex flex-col items-center bg-gray-800 p-2 rounded-lg border border-gray-700 w-[60px] sm:w-[70px]"><span class="text-[9px] text-gray-400 font-bold mb-1 uppercase">Habil.</span><div class="flex items-center gap-1 sm:gap-2"><button onclick="Game.changeAttr('h', -1)" class="text-red-400 active:scale-95"><i class="fa-solid fa-minus"></i></button><span id="val-h" class="text-white font-bold text-sm w-3 sm:w-4 text-center">0</span><button onclick="Game.changeAttr('h', 1)" class="text-green-400 active:scale-95"><i class="fa-solid fa-plus"></i></button></div></div>
@@ -79,13 +64,11 @@
                         </div>
                         <textarea id="new-bio" rows="3" placeholder="Biografia e origem..." class="w-full flex-1 bg-gray-900 border border-gray-700 rounded-lg p-3 text-sm resize-none outline-none focus:border-rpg-primary shadow-inner"></textarea>
                     </div>
-
                     <div class="flex flex-col gap-3">
                         <div class="bg-gray-900 border border-gray-800 rounded-lg p-3 shadow-inner">
                             <div class="flex justify-between items-center mb-3"><span class="text-xs text-green-500 font-black uppercase tracking-wider"><i class="fa-solid fa-shield-halved mr-1"></i> Vantagens</span><button onclick="Game.openTraitModal('vantagem')" class="text-[10px] bg-green-600/20 text-green-400 px-3 py-1.5 rounded font-bold uppercase hover:bg-green-600/40 active:scale-95 transition">Adicionar</button></div>
                             <div id="chips-vantagens" class="flex flex-wrap gap-2 min-h-[30px]"><span class="text-xs text-gray-600 italic">Nenhuma vantagem escolhida.</span></div>
                         </div>
-
                         <div class="bg-gray-900 border border-gray-800 rounded-lg p-3 shadow-inner">
                             <div class="flex justify-between items-center mb-3"><span class="text-xs text-red-500 font-black uppercase tracking-wider"><i class="fa-solid fa-skull mr-1"></i> Desvantagens</span><button onclick="Game.openTraitModal('desvantagem')" class="text-[10px] bg-red-600/20 text-red-400 px-3 py-1.5 rounded font-bold uppercase hover:bg-red-600/40 active:scale-95 transition">Adicionar</button></div>
                             <div id="chips-desvantagens" class="flex flex-wrap gap-2 min-h-[30px]"><span class="text-xs text-gray-600 italic">Nenhuma desvantagem escolhida.</span></div>
@@ -105,28 +88,23 @@
         </div>
     </div>
 
-    <!-- TELA 3: HUB DE LORES E CAMPANHAS -->
     <div id="view-hub" class="hidden w-full h-full md:max-w-5xl md:h-[85vh] flex flex-col p-4 md:p-6 bg-rpg-panel border border-gray-800 md:rounded-lg shadow-2xl z-10 md:mx-4">
         <header class="flex justify-between items-center mb-4 md:mb-6 border-b border-gray-700 pb-4 shrink-0">
             <div><button onclick="Game.loadChars()" class="text-gray-400 text-xs mb-1 uppercase font-black hover:text-white transition py-1"><i class="fa-solid fa-arrow-left"></i> Voltar</button><h2 class="text-2xl md:text-3xl font-black text-white uppercase truncate max-w-[200px] md:max-w-none" id="hub-char-name">-</h2></div>
             <i class="fa-solid fa-compass text-3xl md:text-4xl text-rpg-primary"></i>
         </header>
-        
         <div class="flex flex-col lg:flex-row gap-6 flex-1 overflow-hidden">
             <div class="flex-1 overflow-y-auto pr-0 md:pr-2">
                 <h3 class="text-[10px] md:text-xs font-black text-gray-400 mb-3 uppercase border-b border-gray-800 pb-1 tracking-widest">Jornadas Ativas</h3>
                 <div id="hub-stories-list" class="space-y-3"></div>
             </div>
-            
             <div class="w-full lg:w-[420px] bg-gray-900 border border-gray-800 rounded-lg p-4 md:p-6 shadow-xl flex flex-col shrink-0">
                 <h3 class="text-xs md:text-sm font-black text-white mb-3 uppercase tracking-widest text-rpg-primary">Nova Aventura</h3>
                 <input type="text" id="new-story-title" placeholder="Título da Saga" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-3 text-sm text-white mb-3 outline-none focus:border-rpg-primary shadow-inner">
-                
                 <div class="flex gap-1 mb-3 bg-gray-800 p-1 rounded-lg">
                     <button id="tab-btn-select" onclick="Hub.switchTab('select')" class="flex-1 bg-gray-600 text-white text-[10px] md:text-xs font-black py-2 md:py-3 rounded uppercase transition">Cenários Prontos</button>
                     <button id="tab-btn-create" onclick="Hub.switchTab('create')" class="flex-1 text-gray-400 text-[10px] md:text-xs font-black py-2 md:py-3 rounded uppercase transition hover:text-white">Criar Cenário</button>
                 </div>
-
                 <div id="lore-tab-select" class="flex-1 flex flex-col overflow-hidden">
                     <div class="flex flex-col md:flex-row gap-2 mb-2">
                         <select id="lore-author" class="w-full md:w-1/2 bg-gray-800 border border-gray-700 rounded-lg p-3 md:p-2 text-xs text-white outline-none" onchange="Hub.updateDropdown()"></select>
@@ -135,7 +113,6 @@
                     <div id="lore-preview" class="flex-1 bg-gray-800 p-4 rounded-lg text-xs text-gray-400 italic mb-4 border-l-4 border-rpg-primary overflow-y-auto min-h-[100px] shadow-inner"></div>
                     <button onclick="Hub.startStory()" class="bg-rpg-primary hover:bg-red-600 font-black py-4 rounded-lg text-white w-full uppercase text-xs mt-auto active:scale-95 transition shadow-lg">Adentrar</button>
                 </div>
-
                 <div id="lore-tab-create" class="hidden flex-1 flex flex-col">
                     <input type="text" id="custom-lore-title" placeholder="Título do Mundo" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-3 text-xs text-white mb-2 outline-none focus:border-rpg-primary shadow-inner">
                     <textarea id="custom-lore-desc" placeholder="Descrição do Cenário..." class="w-full flex-1 bg-gray-800 border border-gray-700 rounded-lg p-3 text-xs text-white mb-3 resize-none outline-none focus:border-rpg-primary shadow-inner"></textarea>
@@ -150,7 +127,7 @@
     <div id="view-game" class="hidden w-full h-full flex flex-col md:flex-row relative overflow-hidden bg-rpg-dark z-10">
         <div id="sidebar-overlay" class="sidebar-overlay" onclick="App.toggleFicha()"></div>
         
-        <aside id="game-sidebar" class="mobile-sidebar md:relative md:left-0 md:w-80 md:bg-rpg-panel md:border-r border-gray-800 flex flex-col h-full shadow-2xl p-5 overflow-y-auto">
+        <aside id="game-sidebar" class="mobile-sidebar md:relative md:left-0 md:w-80 md:bg-rpg-panel md:border-r border-gray-800 flex flex-col h-full shadow-2xl p-5 overflow-y-auto z-30">
             <div class="flex justify-between items-center mb-6 shrink-0"><button onclick="Hub.open(App.char.id)" class="bg-gray-800 text-gray-400 px-3 py-2 rounded text-xs font-black uppercase transition hover:text-white hover:bg-gray-700"><i class="fa-solid fa-arrow-left mr-1"></i> Fugir</button><button onclick="App.toggleFicha()" class="md:hidden text-gray-400 text-xl px-2"><i class="fa-solid fa-xmark"></i></button></div>
             <div class="bg-gray-900 border border-rpg-primary/30 p-2 rounded-lg mb-4 text-center shrink-0 shadow-inner"><span class="text-xs md:text-[11px] text-rpg-primary font-black uppercase tracking-widest block mb-1" id="game-char-lvl-name">-</span><span class="text-[10px] md:text-[9px] text-gray-500 font-mono uppercase" id="game-char-lvl-val">-</span></div>
             <h1 class="text-xl md:text-2xl font-black text-white uppercase mb-4 text-center md:text-left shrink-0" id="game-char-name">-</h1>
@@ -186,14 +163,25 @@
                     <button onclick="App.toggleFicha()" class="md:hidden bg-gray-800 text-white px-3 py-1.5 rounded text-[10px] font-black uppercase shadow"><i class="fa-solid fa-bars mr-1"></i> Ficha</button>
                     <span class="text-[10px] md:text-xs text-gray-400 font-black uppercase tracking-tighter truncate max-w-[120px] md:max-w-none" id="game-story-title">Crônica</span>
                 </div>
-                <div class="flex items-center gap-2">
-                    <span class="text-[9px] text-gray-500 font-mono uppercase font-bold" id="context-text">0/12</span>
-                    <div class="w-16 md:w-24 bg-gray-900 h-1.5 rounded-full overflow-hidden border border-gray-800 shadow-inner"><div id="context-bar" class="bg-rpg-primary h-full transition-all duration-700" style="width: 0%"></div></div>
+                <div class="flex items-center gap-4">
+                    <!-- BOTÃO DIÁRIO DO MESTRE AQUI -->
+                    <button onclick="Table.openDiary()" class="bg-purple-900/30 text-purple-400 border border-purple-800 px-3 py-1.5 rounded-lg text-[10px] md:text-xs font-black uppercase hover:bg-purple-900/50 transition shadow"><i class="fa-solid fa-book-journal-whills mr-1"></i> <span class="hidden md:inline">O Roteiro</span></button>
+                    
+                    <div class="flex items-center gap-2">
+                        <span class="text-[9px] text-gray-500 font-mono uppercase font-bold" id="context-text">0/12</span>
+                        <div class="w-16 md:w-24 bg-gray-900 h-1.5 rounded-full overflow-hidden border border-gray-800 shadow-inner"><div id="context-bar" class="bg-rpg-primary h-full transition-all duration-700" style="width: 0%"></div></div>
+                    </div>
                 </div>
             </header>
             
             <div id="chat" class="flex-1 overflow-y-auto p-3 md:p-6 space-y-4 scroll-smooth"></div>
-            <div id="thinking-indicator" class="hidden px-4 md:px-6 pb-2 shrink-0"><span class="text-[10px] text-gray-500 italic bg-gray-900 px-3 py-1 rounded-full border border-gray-800">Mestre está narrando<span class="dots-anim"></span></span></div>
+            
+            <!-- INDICADOR DE DIGITAÇÃO -->
+            <div id="typing-indicator" class="hidden px-4 md:px-6 pb-2 shrink-0">
+                <span class="text-xs text-rpg-primary italic bg-gray-900 px-4 py-2 rounded-lg border border-red-900/30 flex items-center gap-2 w-max shadow-lg">
+                    <i class="fa-solid fa-circle-notch fa-spin"></i> O Mestre está a trabalhar a história...
+                </span>
+            </div>
             
             <footer class="bg-rpg-panel border-t border-gray-800 p-3 md:p-4 shrink-0 shadow-[0_-10px_20px_rgba(0,0,0,0.5)] z-20">
                 <div class="flex gap-2 mb-3 overflow-x-auto no-scrollbar py-1">
@@ -203,13 +191,39 @@
                 </div>
                 <div class="flex gap-2">
                     <input type="text" id="userAction" placeholder="O que o seu herói faz?" class="flex-1 bg-gray-900 text-white rounded-lg border border-gray-700 p-3 md:p-4 outline-none focus:border-rpg-primary text-sm shadow-inner min-w-0" onkeypress="if(event.key === 'Enter') Table.sendAction()">
-                    <button id="btn-enviar" onclick="Table.sendAction()" class="bg-rpg-primary hover:bg-red-600 active:scale-95 text-white font-black py-3 px-4 md:px-8 rounded-lg transition shadow-lg shrink-0 uppercase text-xs md:text-sm"><i class="fa-solid fa-dice block md:hidden text-lg"></i><span class="hidden md:inline">Agir</span></button>
+                    <button id="btn-enviar" onclick="Table.sendAction()" class="bg-rpg-primary hover:bg-red-600 disabled:bg-gray-600 disabled:cursor-not-allowed active:scale-95 text-white font-black py-3 px-4 md:px-8 rounded-lg transition shadow-lg shrink-0 uppercase text-xs md:text-sm"><i class="fa-solid fa-dice block md:hidden text-lg"></i><span class="hidden md:inline">Agir</span></button>
                 </div>
             </footer>
         </main>
     </div>
 
-    <!-- MODAIS RESTANTES (ADMIN E LOJA) -->
+    <!-- MODAIS RESTANTES -->
+    
+    <!-- MODAL DIÁRIO DA CAMPANHA (ROTEIRO Oculto) -->
+    <div id="diary-modal" class="hidden fixed inset-0 z-[600] bg-black/95 flex items-center justify-center md:p-4 backdrop-blur-sm">
+        <div class="bg-rpg-panel border-0 md:border border-gray-700 md:rounded-lg w-full h-full md:max-w-3xl md:max-h-[85vh] flex flex-col shadow-2xl">
+            <header class="flex justify-between items-center p-4 border-b border-gray-800 bg-gray-900 shrink-0">
+                <h3 class="text-base md:text-lg font-black text-purple-400 uppercase"><i class="fa-solid fa-book-open mr-2"></i> Diário e Roteiro</h3>
+                <button onclick="document.getElementById('diary-modal').classList.add('hidden')" class="text-gray-400 hover:text-white px-3 py-1 bg-gray-800 rounded text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </header>
+            <div class="flex-1 overflow-y-auto p-4 space-y-6">
+                <div class="bg-gray-900 p-4 rounded-lg border border-gray-800 shadow-inner">
+                    <h4 class="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 border-b border-gray-800 pb-1">Enredo Global</h4>
+                    <p id="diary-plot" class="text-sm text-gray-300 italic leading-relaxed">Carregando...</p>
+                </div>
+                <div class="bg-purple-900/20 p-4 rounded-lg border border-purple-900/50 shadow-inner">
+                    <h4 class="text-xs font-black text-purple-400 uppercase tracking-widest mb-2">Objetivo Atual do Herói</h4>
+                    <p id="diary-obj" class="text-base font-bold text-white">Carregando...</p>
+                </div>
+                <div>
+                    <h4 class="text-xs font-black text-gray-500 uppercase tracking-widest mb-3 border-b border-gray-800 pb-1">Personagens e Facções</h4>
+                    <div id="diary-npcs" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ADMIN -->
     <div id="view-admin" class="hidden fixed inset-0 z-[600] bg-black/95 flex items-center justify-center p-0 md:p-4">
         <div class="bg-rpg-panel border-0 md:border border-gray-700 md:rounded-lg w-full h-full md:max-w-5xl md:max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
             <header class="flex justify-between items-center p-4 border-b border-gray-800 bg-gray-900 shrink-0"><h3 class="text-base md:text-lg font-black text-yellow-500 uppercase"><i class="fa-solid fa-crown mr-2"></i> Painel do Mestre</h3><button onclick="Admin.closePanel()" class="text-gray-400 hover:text-white px-3 py-1 bg-gray-800 rounded text-xl"><i class="fa-solid fa-xmark"></i></button></header>
@@ -220,7 +234,7 @@
                     <button onclick="Admin.switchTab('enemies')" class="shrink-0 text-left p-3 md:p-2 bg-gray-800 md:bg-transparent rounded text-[10px] md:text-xs font-bold hover:bg-gray-800 uppercase focus:text-rpg-primary border border-gray-700 md:border-none">Bestiário</button>
                 </aside>
                 <main class="flex-1 p-4 md:p-6 overflow-y-auto">
-                    <!-- Tab IA (Atualizada com Campo de Modelo) -->
+                    <!-- Tab IA com Dropdown Dinâmico -->
                     <div id="admin-tab-ai" class="admin-tab flex flex-col h-full">
                         <div class="flex items-center gap-2 mb-3 bg-gray-900 p-3 rounded-lg border border-gray-800">
                             <i class="fa-solid fa-microchip text-gray-500"></i>
@@ -231,10 +245,8 @@
                         <textarea id="admin-ai-prompt" class="flex-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-4 text-xs text-green-400 font-mono outline-none resize-none min-h-[200px] mb-4 shadow-inner"></textarea>
                         <button onclick="Admin.saveSettings()" class="bg-blue-600 px-6 py-4 rounded-lg font-black text-xs uppercase shadow-lg active:scale-95 shrink-0">Salvar Configurações de IA</button>
                     </div>
-                    
                     <!-- Tab Habilidades -->
                     <div id="admin-tab-traits" class="admin-tab hidden"><div class="bg-gray-900 p-4 rounded-lg border border-gray-800 mb-6 flex flex-col gap-3 shadow-inner"><select id="adm-trait-type" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><option value="vantagem">Vantagem</option><option value="desvantagem">Desvantagem</option></select><input type="text" id="adm-trait-name" placeholder="Nome" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><input type="number" id="adm-trait-cost" placeholder="Custo (ex: 1 ou -1)" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><input type="text" id="adm-trait-desc" placeholder="Descrição da Regra" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><button onclick="Admin.addTrait()" class="bg-green-600 py-3 rounded-lg font-black text-xs uppercase text-white hover:bg-green-500 active:scale-95 mt-2">Adicionar Habilidade ao DB</button></div><div id="admin-traits-list" class="space-y-2"></div></div>
-                    
                     <!-- Tab Bestiário -->
                     <div id="admin-tab-enemies" class="admin-tab hidden">
                         <div class="bg-gray-900 p-4 rounded-lg border border-gray-800 mb-6 flex flex-col gap-3 shadow-inner">
@@ -261,6 +273,7 @@
         </div>
     </div>
 
+    <!-- LOJA MODAL -->
     <div id="shop-modal" class="hidden fixed inset-0 z-[600] bg-black/95 flex items-center justify-center p-0 md:p-4 backdrop-blur-sm">
         <div class="bg-rpg-panel border-0 md:border border-gray-700 md:rounded-lg w-full h-full md:max-w-2xl md:max-h-[90vh] flex flex-col p-4 shadow-2xl">
             <div class="flex justify-between items-center mb-4 border-b border-gray-800 pb-3 shrink-0"><h3 class="text-base md:text-lg font-black text-yellow-500 uppercase"><i class="fa-solid fa-store mr-2"></i> Loja de Vantagens</h3><button onclick="Table.closeShop()" class="text-gray-400 hover:text-white text-xl bg-gray-800 px-3 py-1 rounded active:scale-95"><i class="fa-solid fa-xmark"></i></button></div>
@@ -294,13 +307,11 @@
             closePanel() { document.getElementById('view-admin').classList.add('hidden'); },
             switchTab(t) { document.querySelectorAll('.admin-tab').forEach(e => e.classList.add('hidden')); document.getElementById(`admin-tab-${t}`).classList.remove('hidden'); },
             
-            // Carrega as configurações (Prompt e Modelo)
             async load() {
                 const s = await App.fetchAPI('/api/system/settings', null, 'GET'); 
                 document.getElementById('admin-ai-prompt').value = s.find(i=>i.key==='ai_prompt')?.value || '';
                 const savedModel = s.find(i=>i.key==='ai_model')?.value || 'llama3.2:latest';
                 
-                // Buscar modelos disponíveis no Ollama e montar o Dropdown
                 const selModel = document.getElementById('admin-ai-model');
                 selModel.innerHTML = '<option value="">Carregando modelos do Ollama...</option>';
                 const modelsRes = await App.fetchAPI('/api/system/models', null, 'GET');
@@ -312,12 +323,11 @@
                         const sizeGB = (m.size / 1024 / 1024 / 1024).toFixed(1);
                         selModel.innerHTML += `<option value="${m.name}" ${isSelected}>${m.name} (${sizeGB} GB)</option>`;
                     });
-                    // Se o modelo salvo não estiver na lista do Ollama (foi desinstalado, por ex)
                     if (!modelsRes.models.find(m => m.name === savedModel)) {
                         selModel.innerHTML += `<option value="${savedModel}" selected>${savedModel} (Offline/Não encontrado)</option>`;
                     }
                 } else {
-                    selModel.innerHTML = `<option value="${savedModel}" selected>${savedModel} (Ollama Indisponível no momento)</option>`;
+                    selModel.innerHTML = `<option value="${savedModel}" selected>${savedModel} (Ollama Indisponível)</option>`;
                 }
                 
                 const t = await App.fetchAPI('/api/system/traits', null, 'GET'); const tl = document.getElementById('admin-traits-list'); tl.innerHTML='';
@@ -328,10 +338,9 @@
                 e.forEach(en => el.innerHTML += `<div class="bg-gray-800 p-4 rounded-lg border border-red-900/50 flex justify-between items-start"><div><b class="text-red-400 text-sm uppercase block mb-2 border-b border-gray-700 pb-1">${en.name}</b><p class="text-[10px] text-gray-400 font-mono mb-1">PV:${en.pv} PM:${en.pm}</p><p class="text-[10px] text-gray-400 font-mono">F${en.f} H${en.h} R${en.r} A${en.a} PdF${en.pdf}</p><p class="text-[10px] text-yellow-500 mt-1">${en.traits || ''}</p></div><button onclick="Admin.delEnemy(${en.id})" class="text-gray-500 hover:text-red-500 active:scale-95 transition bg-gray-900 px-3 py-2 rounded"><i class="fa-solid fa-trash"></i></button></div>`);
             },
 
-            // Salva tanto o Prompt quanto o Modelo em duas requisições rápidas
             async saveSettings() { 
                 await App.fetchAPI('/api/admin/settings', {key: 'ai_prompt', value: document.getElementById('admin-ai-prompt').value}); 
-                await App.fetchAPI('/api/admin/settings', {key: 'ai_model', value: document.getElementById('admin-ai-model').value || 'llama3.2'}); 
+                await App.fetchAPI('/api/admin/settings', {key: 'ai_model', value: document.getElementById('admin-ai-model').value}); 
                 alert("Modelo e Prompt Gravados no Banco!"); 
             },
 
@@ -493,7 +502,7 @@
                 const h = await App.fetchAPI(`/api/story/${sid}/chat`, null, 'GET');
                 
                 if(!h.length) {
-                    this.printChat('system', 'O Mestre está preparando o cenário...');
+                    this.printChat('system', 'O Mestre está estruturando o roteiro da sua campanha...');
                     this.startAdventureIntro();
                 } else {
                     h.forEach(m => this.printChat(m.role, m.content, m.dice_result));
@@ -532,13 +541,20 @@
             
             async startAdventureIntro() {
                 const btn = document.getElementById('btn-enviar');
+                const inp = document.getElementById('userAction');
+                const old = btn.innerHTML;
+                
+                inp.disabled = true;
                 btn.disabled = true;
-                document.getElementById('thinking-indicator').classList.remove('hidden');
+                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-lg"></i>';
+                document.getElementById('typing-indicator').classList.remove('hidden');
                 
                 const r = await App.fetchAPI('/api/adventure/start', { character_id: App.char.id, story_id: App.story });
                 
+                inp.disabled = false;
                 btn.disabled = false;
-                document.getElementById('thinking-indicator').classList.add('hidden');
+                btn.innerHTML = old;
+                document.getElementById('typing-indicator').classList.add('hidden');
                 
                 if(r.success) { 
                     this.printChat('ai', r.narration); 
@@ -548,14 +564,32 @@
             },
 
             async sendAction() {
-                const inp = document.getElementById('userAction'); const act = inp.value.trim(); if(!act) return;
-                this.printChat('user', act); inp.value = ''; const btn = document.getElementById('btn-enviar'); const old = btn.innerHTML;
-                btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-lg"></i>'; document.getElementById('thinking-indicator').classList.remove('hidden');
+                const inp = document.getElementById('userAction'); 
+                const act = inp.value.trim(); 
+                if(!act) return;
+                
+                this.printChat('user', act); 
+                inp.value = ''; 
+                const btn = document.getElementById('btn-enviar'); 
+                const old = btn.innerHTML;
+                
+                inp.disabled = true;
+                btn.disabled = true; 
+                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-lg"></i>'; 
+                document.getElementById('typing-indicator').classList.remove('hidden');
+                const chatEl = document.getElementById('chat');
+                chatEl.scrollTop = chatEl.scrollHeight;
                 
                 const r = await App.fetchAPI('/api/adventure/action', { character_id: App.char.id, story_id: App.story, user_action: act, usar_ataque_especial: document.getElementById('chk-especial').checked, usar_acerto_critico: document.getElementById('chk-critico').checked });
                 
-                btn.disabled = false; btn.innerHTML = old; document.getElementById('thinking-indicator').classList.add('hidden');
-                document.getElementById('chk-especial').checked = false; document.getElementById('chk-critico').checked = false;
+                inp.disabled = false;
+                btn.disabled = false; 
+                btn.innerHTML = old; 
+                document.getElementById('typing-indicator').classList.add('hidden');
+                document.getElementById('chk-especial').checked = false; 
+                document.getElementById('chk-critico').checked = false;
+                inp.focus(); 
+                
                 if(r.success) { this.printChat('ai', r.narration, `DADO: ${r.stats_update.dado} | FA: ${r.stats_update.fa}`); this.updateFicha(); this.updateContext(); }
                 else { this.printChat('system', 'Erro de conexão com o Ollama.'); }
             },
@@ -563,7 +597,38 @@
                 const r = await App.fetchAPI(`/api/story/${App.story}/context-status`, null, 'GET');
                 document.getElementById('context-bar').style.width = r.percentage + '%'; document.getElementById('context-text').innerText = `${r.cycle}/12`;
             },
-            async heal() { if((await App.fetchAPI('/api/adventure/recover', {character_id: App.char.id})).success) this.updateFicha(); }
+            async heal() { if((await App.fetchAPI('/api/adventure/recover', {character_id: App.char.id})).success) this.updateFicha(); },
+
+            // NOVA FUNÇÃO: ABRE O DIÁRIO DO MESTRE (ROTEIRO)
+            async openDiary() {
+                document.getElementById('diary-modal').classList.remove('hidden');
+                const state = await App.fetchAPI(`/api/story/${App.story}/state`, null, 'GET');
+                
+                document.getElementById('diary-plot').innerText = state.main_plot || 'Nenhum enredo definido.';
+                document.getElementById('diary-obj').innerText = state.current_objective || 'Nenhum objetivo imediato.';
+                
+                const npcsContainer = document.getElementById('diary-npcs');
+                npcsContainer.innerHTML = '';
+                
+                try {
+                    const npcs = JSON.parse(state.npcs_json || '[]');
+                    if(npcs.length === 0) npcsContainer.innerHTML = '<p class="text-xs text-gray-500 italic">Nenhum personagem encontrado ainda.</p>';
+                    
+                    npcs.forEach(npc => {
+                        let statusColor = 'text-gray-400';
+                        if(npc.status && npc.status.toLowerCase().includes('morto')) statusColor = 'text-red-500 line-through';
+                        if(npc.status && npc.status.toLowerCase().includes('aliado')) statusColor = 'text-green-400';
+                        if(npc.status && npc.status.toLowerCase().includes('inimigo')) statusColor = 'text-red-400';
+
+                        npcsContainer.innerHTML += `
+                        <div class="bg-gray-800 p-3 rounded border border-gray-700">
+                            <b class="text-sm text-white block mb-1">${npc.name} <span class="text-[10px] ${statusColor} ml-2 uppercase font-black tracking-widest">[${npc.status || 'Desconhecido'}]</span></b>
+                            <span class="text-[10px] text-rpg-primary block mb-2 font-bold uppercase">${npc.role || 'NPC'}</span>
+                            <p class="text-xs text-gray-400">${npc.background || 'Sem histórico.'}</p>
+                        </div>`;
+                    });
+                } catch(e) { npcsContainer.innerHTML = '<p class="text-xs text-red-500">Erro ao carregar banco de dados de NPCs.</p>'; }
+            }
         };
 
         window.App = App; window.Auth = Auth; window.Admin = Admin; window.Game = Game; window.Hub = Hub; window.Table = Table;

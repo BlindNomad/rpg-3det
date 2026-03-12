@@ -21,10 +21,13 @@
             .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 90; backdrop-filter: blur(2px); }
             .sidebar-overlay.open { display: block; }
         }
+        .loading-text:after { content: '.'; animation: dots 1.5s steps(5, end) infinite; }
+        @keyframes dots { 0%, 20% { content: '.'; } 40% { content: '..'; } 60% { content: '...'; } 80%, 100% { content: ''; } }
     </style>
 </head>
 <body class="bg-rpg-dark text-gray-200 h-dynamic font-sans bg-pattern flex items-center justify-center relative overflow-hidden">
 
+    <!-- Auth / Chars views -->
     <div id="view-auth" class="bg-rpg-panel p-6 md:p-8 rounded-lg shadow-2xl border border-gray-800 w-full max-w-sm text-center z-10 mx-4">
         <h1 class="text-2xl md:text-3xl font-black text-white uppercase tracking-wider mb-2 text-rpg-primary">Tormenta Alpha</h1>
         <p class="text-xs text-gray-400 mb-6 font-bold uppercase tracking-widest">Motor de RPG Online</p>
@@ -80,7 +83,7 @@
         </div>
     </div>
 
-    <!-- MODAL DE SELEÇÃO DE VANTAGENS/DESVANTAGENS -->
+    <!-- Modais e Hub -->
     <div id="modal-traits" class="hidden fixed inset-0 z-[600] bg-black/95 flex items-center justify-center md:p-4">
         <div class="bg-rpg-panel border-0 md:border border-gray-700 md:rounded-lg w-full h-full md:max-w-2xl md:max-h-[85vh] flex flex-col shadow-2xl">
             <header class="flex justify-between items-center p-4 border-b border-gray-800 bg-gray-900 shrink-0"><h3 id="modal-traits-title" class="text-base font-black text-white uppercase">Selecione</h3><button onclick="Game.closeTraitModal()" class="text-gray-400 hover:text-white px-3 py-1 bg-gray-800 rounded text-xl active:scale-95"><i class="fa-solid fa-check"></i> OK</button></header>
@@ -98,9 +101,19 @@
                 <h3 class="text-[10px] md:text-xs font-black text-gray-400 mb-3 uppercase border-b border-gray-800 pb-1 tracking-widest">Jornadas Ativas</h3>
                 <div id="hub-stories-list" class="space-y-3"></div>
             </div>
-            <div class="w-full lg:w-[420px] bg-gray-900 border border-gray-800 rounded-lg p-4 md:p-6 shadow-xl flex flex-col shrink-0">
+            <div class="w-full lg:w-[420px] bg-gray-900 border border-gray-800 rounded-lg p-4 md:p-6 shadow-xl flex flex-col shrink-0 relative overflow-y-auto">
                 <h3 class="text-xs md:text-sm font-black text-white mb-3 uppercase tracking-widest text-rpg-primary">Nova Aventura</h3>
+                
                 <input type="text" id="new-story-title" placeholder="Título da Saga" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-3 text-sm text-white mb-3 outline-none focus:border-rpg-primary shadow-inner">
+                
+                <!-- CAMPO PARA O GEMINI NA CRIAÇÃO -->
+                <div class="relative mb-3 group">
+                    <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-500 group-focus-within:text-purple-400 transition-colors">
+                        <i class="fa-solid fa-key"></i>
+                    </div>
+                    <input type="password" id="new-story-gemini-key" placeholder="API Key do Gemini (Opcional)" class="w-full bg-gray-800 border border-purple-900/40 rounded-lg p-3 pl-10 text-sm text-white outline-none focus:border-purple-500 shadow-inner">
+                </div>
+                
                 <div class="flex gap-1 mb-3 bg-gray-800 p-1 rounded-lg">
                     <button id="tab-btn-select" onclick="Hub.switchTab('select')" class="flex-1 bg-gray-600 text-white text-[10px] md:text-xs font-black py-2 md:py-3 rounded uppercase transition">Cenários Prontos</button>
                     <button id="tab-btn-create" onclick="Hub.switchTab('create')" class="flex-1 text-gray-400 text-[10px] md:text-xs font-black py-2 md:py-3 rounded uppercase transition hover:text-white">Criar Cenário</button>
@@ -163,24 +176,32 @@
                     <button onclick="App.toggleFicha()" class="md:hidden bg-gray-800 text-white px-3 py-1.5 rounded text-[10px] font-black uppercase shadow"><i class="fa-solid fa-bars mr-1"></i> Ficha</button>
                     <span class="text-[10px] md:text-xs text-gray-400 font-black uppercase tracking-tighter truncate max-w-[120px] md:max-w-none" id="game-story-title">Crônica</span>
                 </div>
-                <div class="flex items-center gap-4">
-                    <!-- BOTÃO DIÁRIO DO MESTRE AQUI -->
-                    <button onclick="Table.openDiary()" class="bg-purple-900/30 text-purple-400 border border-purple-800 px-3 py-1.5 rounded-lg text-[10px] md:text-xs font-black uppercase hover:bg-purple-900/50 transition shadow"><i class="fa-solid fa-book-journal-whills mr-1"></i> <span class="hidden md:inline">O Roteiro</span></button>
+                <div class="flex items-center gap-2 md:gap-4">
+                    <!-- BOTÃO DO GEMINI (NOVA FUNÇÃO) -->
+                    <button onclick="Table.promptGeminiKey()" class="bg-gray-800 text-gray-400 border border-gray-700 px-3 py-1.5 rounded-lg text-[10px] md:text-xs font-black uppercase hover:text-purple-400 hover:border-purple-500 transition shadow" title="Configurar API Key do Gemini"><i class="fa-solid fa-key"></i></button>
                     
+                    <button onclick="Table.openDiary()" class="bg-purple-900/30 text-purple-400 border border-purple-800 px-3 py-1.5 rounded-lg text-[10px] md:text-xs font-black uppercase hover:bg-purple-900/50 transition shadow"><i class="fa-solid fa-book-journal-whills mr-1"></i> <span class="hidden md:inline">O Roteiro</span></button>
                     <div class="flex items-center gap-2">
                         <span class="text-[9px] text-gray-500 font-mono uppercase font-bold" id="context-text">0/12</span>
-                        <div class="w-16 md:w-24 bg-gray-900 h-1.5 rounded-full overflow-hidden border border-gray-800 shadow-inner"><div id="context-bar" class="bg-rpg-primary h-full transition-all duration-700" style="width: 0%"></div></div>
+                        <div class="w-12 md:w-24 bg-gray-900 h-1.5 rounded-full overflow-hidden border border-gray-800 shadow-inner"><div id="context-bar" class="bg-rpg-primary h-full transition-all duration-700" style="width: 0%"></div></div>
                     </div>
                 </div>
             </header>
             
-            <div id="chat" class="flex-1 overflow-y-auto p-3 md:p-6 space-y-4 scroll-smooth"></div>
+            <div id="chat" class="flex-1 overflow-y-auto p-3 md:p-6 space-y-4 scroll-smooth pb-24"></div>
             
-            <!-- INDICADOR DE DIGITAÇÃO -->
-            <div id="typing-indicator" class="hidden px-4 md:px-6 pb-2 shrink-0">
-                <span class="text-xs text-rpg-primary italic bg-gray-900 px-4 py-2 rounded-lg border border-red-900/30 flex items-center gap-2 w-max shadow-lg">
-                    <i class="fa-solid fa-circle-notch fa-spin"></i> O Mestre está a trabalhar a história...
-                </span>
+            <div class="absolute bottom-24 left-0 w-full px-4 md:px-6 flex justify-start pointer-events-none z-30">
+                <div id="typing-indicator" class="hidden pointer-events-auto">
+                    <span class="text-xs text-yellow-500 font-bold tracking-widest bg-gray-900 px-4 py-3 rounded-lg border border-yellow-900/50 shadow-2xl flex items-center gap-3">
+                        <i class="fa-solid fa-hourglass-half fa-spin"></i> <span class="loading-text">Aguardando a IA criar a cena</span>
+                    </span>
+                </div>
+                <div id="error-indicator" class="hidden pointer-events-auto w-full md:w-auto">
+                    <div class="bg-gray-800 border border-red-900/50 p-3 rounded-lg shadow-2xl flex flex-col md:flex-row items-start md:items-center gap-4">
+                        <span class="text-[10px] md:text-xs text-red-300 font-bold max-w-sm" id="error-msg-text">Erro!</span>
+                        <button id="btn-retry" class="bg-blue-600 hover:bg-blue-500 px-3 py-2 rounded text-[10px] font-black uppercase text-white shadow transition shrink-0">Recarregar Chat</button>
+                    </div>
+                </div>
             </div>
             
             <footer class="bg-rpg-panel border-t border-gray-800 p-3 md:p-4 shrink-0 shadow-[0_-10px_20px_rgba(0,0,0,0.5)] z-20">
@@ -191,95 +212,39 @@
                 </div>
                 <div class="flex gap-2">
                     <input type="text" id="userAction" placeholder="O que o seu herói faz?" class="flex-1 bg-gray-900 text-white rounded-lg border border-gray-700 p-3 md:p-4 outline-none focus:border-rpg-primary text-sm shadow-inner min-w-0" onkeypress="if(event.key === 'Enter') Table.sendAction()">
-                    <button id="btn-enviar" onclick="Table.sendAction()" class="bg-rpg-primary hover:bg-red-600 disabled:bg-gray-600 disabled:cursor-not-allowed active:scale-95 text-white font-black py-3 px-4 md:px-8 rounded-lg transition shadow-lg shrink-0 uppercase text-xs md:text-sm"><i class="fa-solid fa-dice block md:hidden text-lg"></i><span class="hidden md:inline">Agir</span></button>
+                    <button id="btn-enviar" onclick="Table.sendAction()" class="bg-rpg-primary hover:bg-red-600 disabled:bg-gray-700 disabled:text-gray-500 disabled:cursor-not-allowed active:scale-95 text-white font-black py-3 px-4 md:px-8 rounded-lg transition shadow-lg shrink-0 uppercase text-xs md:text-sm"><i class="fa-solid fa-dice block md:hidden text-lg"></i><span class="hidden md:inline">Agir</span></button>
                 </div>
             </footer>
         </main>
     </div>
 
-    <!-- MODAIS RESTANTES -->
-    
-    <!-- MODAL DIÁRIO DA CAMPANHA (ROTEIRO Oculto) -->
+    <!-- Modais de Diário, Admin e Loja -->
     <div id="diary-modal" class="hidden fixed inset-0 z-[600] bg-black/95 flex items-center justify-center md:p-4 backdrop-blur-sm">
         <div class="bg-rpg-panel border-0 md:border border-gray-700 md:rounded-lg w-full h-full md:max-w-3xl md:max-h-[85vh] flex flex-col shadow-2xl">
-            <header class="flex justify-between items-center p-4 border-b border-gray-800 bg-gray-900 shrink-0">
-                <h3 class="text-base md:text-lg font-black text-purple-400 uppercase"><i class="fa-solid fa-book-open mr-2"></i> Diário e Roteiro</h3>
-                <button onclick="document.getElementById('diary-modal').classList.add('hidden')" class="text-gray-400 hover:text-white px-3 py-1 bg-gray-800 rounded text-xl"><i class="fa-solid fa-xmark"></i></button>
-            </header>
+            <header class="flex justify-between items-center p-4 border-b border-gray-800 bg-gray-900 shrink-0"><h3 class="text-base md:text-lg font-black text-purple-400 uppercase"><i class="fa-solid fa-book-open mr-2"></i> Diário e Roteiro</h3><button onclick="document.getElementById('diary-modal').classList.add('hidden')" class="text-gray-400 hover:text-white px-3 py-1 bg-gray-800 rounded text-xl"><i class="fa-solid fa-xmark"></i></button></header>
             <div class="flex-1 overflow-y-auto p-4 space-y-6">
-                <div class="bg-gray-900 p-4 rounded-lg border border-gray-800 shadow-inner">
-                    <h4 class="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 border-b border-gray-800 pb-1">Enredo Global</h4>
-                    <p id="diary-plot" class="text-sm text-gray-300 italic leading-relaxed">Carregando...</p>
-                </div>
-                <div class="bg-purple-900/20 p-4 rounded-lg border border-purple-900/50 shadow-inner">
-                    <h4 class="text-xs font-black text-purple-400 uppercase tracking-widest mb-2">Objetivo Atual do Herói</h4>
-                    <p id="diary-obj" class="text-base font-bold text-white">Carregando...</p>
-                </div>
-                <div>
-                    <h4 class="text-xs font-black text-gray-500 uppercase tracking-widest mb-3 border-b border-gray-800 pb-1">Personagens e Facções</h4>
-                    <div id="diary-npcs" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-                </div>
+                <div class="bg-gray-900 p-4 rounded-lg border border-gray-800 shadow-inner"><h4 class="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 border-b border-gray-800 pb-1">Enredo Global</h4><p id="diary-plot" class="text-sm text-gray-300 italic leading-relaxed">Carregando...</p></div>
+                <div class="bg-purple-900/20 p-4 rounded-lg border border-purple-900/50 shadow-inner"><h4 class="text-xs font-black text-purple-400 uppercase tracking-widest mb-2">Objetivo Atual do Herói</h4><p id="diary-obj" class="text-base font-bold text-white">Carregando...</p></div>
+                <div><h4 class="text-xs font-black text-gray-500 uppercase tracking-widest mb-3 border-b border-gray-800 pb-1">Personagens e Facções</h4><div id="diary-npcs" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div></div>
             </div>
         </div>
     </div>
 
-    <!-- MODAL ADMIN -->
     <div id="view-admin" class="hidden fixed inset-0 z-[600] bg-black/95 flex items-center justify-center p-0 md:p-4">
         <div class="bg-rpg-panel border-0 md:border border-gray-700 md:rounded-lg w-full h-full md:max-w-5xl md:max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
             <header class="flex justify-between items-center p-4 border-b border-gray-800 bg-gray-900 shrink-0"><h3 class="text-base md:text-lg font-black text-yellow-500 uppercase"><i class="fa-solid fa-crown mr-2"></i> Painel do Mestre</h3><button onclick="Admin.closePanel()" class="text-gray-400 hover:text-white px-3 py-1 bg-gray-800 rounded text-xl"><i class="fa-solid fa-xmark"></i></button></header>
             <div class="flex flex-col md:flex-row h-full overflow-hidden">
-                <aside class="w-full md:w-48 bg-gray-900 border-b md:border-b-0 md:border-r border-gray-800 p-2 md:p-4 flex md:flex-col gap-2 overflow-x-auto shrink-0 no-scrollbar">
-                    <button onclick="Admin.switchTab('ai')" class="shrink-0 text-left p-3 md:p-2 bg-gray-800 md:bg-transparent rounded text-[10px] md:text-xs font-bold hover:bg-gray-800 uppercase focus:text-rpg-primary border border-gray-700 md:border-none">Calibrar IA</button>
-                    <button onclick="Admin.switchTab('traits')" class="shrink-0 text-left p-3 md:p-2 bg-gray-800 md:bg-transparent rounded text-[10px] md:text-xs font-bold hover:bg-gray-800 uppercase focus:text-rpg-primary border border-gray-700 md:border-none">Habilidades</button>
-                    <button onclick="Admin.switchTab('enemies')" class="shrink-0 text-left p-3 md:p-2 bg-gray-800 md:bg-transparent rounded text-[10px] md:text-xs font-bold hover:bg-gray-800 uppercase focus:text-rpg-primary border border-gray-700 md:border-none">Bestiário</button>
-                </aside>
+                <aside class="w-full md:w-48 bg-gray-900 border-b md:border-b-0 md:border-r border-gray-800 p-2 md:p-4 flex md:flex-col gap-2 overflow-x-auto shrink-0 no-scrollbar"><button onclick="Admin.switchTab('ai')" class="shrink-0 text-left p-3 md:p-2 bg-gray-800 md:bg-transparent rounded text-[10px] md:text-xs font-bold hover:bg-gray-800 uppercase focus:text-rpg-primary border border-gray-700 md:border-none">Calibrar IA</button><button onclick="Admin.switchTab('traits')" class="shrink-0 text-left p-3 md:p-2 bg-gray-800 md:bg-transparent rounded text-[10px] md:text-xs font-bold hover:bg-gray-800 uppercase focus:text-rpg-primary border border-gray-700 md:border-none">Habilidades</button><button onclick="Admin.switchTab('enemies')" class="shrink-0 text-left p-3 md:p-2 bg-gray-800 md:bg-transparent rounded text-[10px] md:text-xs font-bold hover:bg-gray-800 uppercase focus:text-rpg-primary border border-gray-700 md:border-none">Bestiário</button></aside>
                 <main class="flex-1 p-4 md:p-6 overflow-y-auto">
-                    <!-- Tab IA com Dropdown Dinâmico -->
-                    <div id="admin-tab-ai" class="admin-tab flex flex-col h-full">
-                        <div class="flex items-center gap-2 mb-3 bg-gray-900 p-3 rounded-lg border border-gray-800">
-                            <i class="fa-solid fa-microchip text-gray-500"></i>
-                            <select id="admin-ai-model" class="w-full md:w-1/2 bg-gray-800 border border-gray-700 rounded-lg p-2 text-xs text-white outline-none focus:border-rpg-primary shadow-inner">
-                                <option value="">Carregando...</option>
-                            </select>
-                        </div>
-                        <textarea id="admin-ai-prompt" class="flex-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-4 text-xs text-green-400 font-mono outline-none resize-none min-h-[200px] mb-4 shadow-inner"></textarea>
-                        <button onclick="Admin.saveSettings()" class="bg-blue-600 px-6 py-4 rounded-lg font-black text-xs uppercase shadow-lg active:scale-95 shrink-0">Salvar Configurações de IA</button>
-                    </div>
-                    <!-- Tab Habilidades -->
+                    <div id="admin-tab-ai" class="admin-tab flex flex-col h-full"><div class="flex items-center gap-2 mb-3 bg-gray-900 p-3 rounded-lg border border-gray-800"><i class="fa-solid fa-microchip text-gray-500"></i><select id="admin-ai-model" class="w-full md:w-1/2 bg-gray-800 border border-gray-700 rounded-lg p-2 text-xs text-white outline-none focus:border-rpg-primary shadow-inner"><option value="">Carregando...</option></select></div><textarea id="admin-ai-prompt" class="flex-1 w-full bg-gray-900 border border-gray-700 rounded-lg p-4 text-xs text-green-400 font-mono outline-none resize-none min-h-[200px] mb-4 shadow-inner"></textarea><button onclick="Admin.saveSettings()" class="bg-blue-600 px-6 py-4 rounded-lg font-black text-xs uppercase shadow-lg active:scale-95 shrink-0">Salvar Configurações de IA</button></div>
                     <div id="admin-tab-traits" class="admin-tab hidden"><div class="bg-gray-900 p-4 rounded-lg border border-gray-800 mb-6 flex flex-col gap-3 shadow-inner"><select id="adm-trait-type" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><option value="vantagem">Vantagem</option><option value="desvantagem">Desvantagem</option></select><input type="text" id="adm-trait-name" placeholder="Nome" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><input type="number" id="adm-trait-cost" placeholder="Custo (ex: 1 ou -1)" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><input type="text" id="adm-trait-desc" placeholder="Descrição da Regra" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><button onclick="Admin.addTrait()" class="bg-green-600 py-3 rounded-lg font-black text-xs uppercase text-white hover:bg-green-500 active:scale-95 mt-2">Adicionar Habilidade ao DB</button></div><div id="admin-traits-list" class="space-y-2"></div></div>
-                    <!-- Tab Bestiário -->
-                    <div id="admin-tab-enemies" class="admin-tab hidden">
-                        <div class="bg-gray-900 p-4 rounded-lg border border-gray-800 mb-6 flex flex-col gap-3 shadow-inner">
-                            <input type="text" id="adm-en-name" placeholder="Nome do Monstro" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none">
-                            <div class="grid grid-cols-5 gap-2">
-                                <input type="number" id="adm-en-f" placeholder="F" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
-                                <input type="number" id="adm-en-h" placeholder="H" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
-                                <input type="number" id="adm-en-r" placeholder="R" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
-                                <input type="number" id="adm-en-a" placeholder="A" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
-                                <input type="number" id="adm-en-pdf" placeholder="PdF" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
-                            </div>
-                            <div class="grid grid-cols-2 gap-2">
-                                <input type="number" id="adm-en-pv" placeholder="PV (ex: 5)" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
-                                <input type="number" id="adm-en-pm" placeholder="PM (ex: 5)" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center">
-                            </div>
-                            <input type="text" id="adm-en-traits" placeholder="Habilidades (ex: Voo, Insano)" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none">
-                            <input type="text" id="adm-en-desc" placeholder="Descrição rápida" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none">
-                            <button onclick="Admin.addEnemy()" class="bg-red-800 py-3 rounded-lg font-black text-xs uppercase text-white hover:bg-red-700 active:scale-95 mt-2">Invocar Monstro no DB</button>
-                        </div>
-                        <div id="admin-enemies-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-                    </div>
+                    <div id="admin-tab-enemies" class="admin-tab hidden"><div class="bg-gray-900 p-4 rounded-lg border border-gray-800 mb-6 flex flex-col gap-3 shadow-inner"><input type="text" id="adm-en-name" placeholder="Nome do Monstro" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><div class="grid grid-cols-5 gap-2"><input type="number" id="adm-en-f" placeholder="F" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center"><input type="number" id="adm-en-h" placeholder="H" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center"><input type="number" id="adm-en-r" placeholder="R" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center"><input type="number" id="adm-en-a" placeholder="A" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center"><input type="number" id="adm-en-pdf" placeholder="PdF" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center"></div><div class="grid grid-cols-2 gap-2"><input type="number" id="adm-en-pv" placeholder="PV" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center"><input type="number" id="adm-en-pm" placeholder="PM" class="bg-gray-800 border border-gray-700 text-xs p-2 rounded-lg text-white outline-none text-center"></div><input type="text" id="adm-en-traits" placeholder="Habilidades" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><input type="text" id="adm-en-desc" placeholder="Descrição rápida" class="bg-gray-800 border border-gray-700 text-xs p-3 rounded-lg text-white outline-none"><button onclick="Admin.addEnemy()" class="bg-red-800 py-3 rounded-lg font-black text-xs uppercase text-white hover:bg-red-700 active:scale-95 mt-2">Invocar Monstro no DB</button></div><div id="admin-enemies-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div></div>
                 </main>
             </div>
         </div>
     </div>
-
-    <!-- LOJA MODAL -->
-    <div id="shop-modal" class="hidden fixed inset-0 z-[600] bg-black/95 flex items-center justify-center p-0 md:p-4 backdrop-blur-sm">
-        <div class="bg-rpg-panel border-0 md:border border-gray-700 md:rounded-lg w-full h-full md:max-w-2xl md:max-h-[90vh] flex flex-col p-4 shadow-2xl">
-            <div class="flex justify-between items-center mb-4 border-b border-gray-800 pb-3 shrink-0"><h3 class="text-base md:text-lg font-black text-yellow-500 uppercase"><i class="fa-solid fa-store mr-2"></i> Loja de Vantagens</h3><button onclick="Table.closeShop()" class="text-gray-400 hover:text-white text-xl bg-gray-800 px-3 py-1 rounded active:scale-95"><i class="fa-solid fa-xmark"></i></button></div>
-            <div id="shop-list" class="flex-1 overflow-y-auto space-y-3 pr-1 pb-10 md:pb-0"></div>
-        </div>
-    </div>
+    
+    <div id="shop-modal" class="hidden fixed inset-0 z-[600] bg-black/95 flex items-center justify-center p-0 md:p-4 backdrop-blur-sm"><div class="bg-rpg-panel border-0 md:border border-gray-700 md:rounded-lg w-full h-full md:max-w-2xl md:max-h-[90vh] flex flex-col p-4 shadow-2xl"><div class="flex justify-between items-center mb-4 border-b border-gray-800 pb-3 shrink-0"><h3 class="text-base md:text-lg font-black text-yellow-500 uppercase"><i class="fa-solid fa-store mr-2"></i> Loja de Vantagens</h3><button onclick="Table.closeShop()" class="text-gray-400 hover:text-white text-xl bg-gray-800 px-3 py-1 rounded active:scale-95"><i class="fa-solid fa-xmark"></i></button></div><div id="shop-list" class="flex-1 overflow-y-auto space-y-3 pr-1 pb-10 md:pb-0"></div></div></div>
 
     <!-- SCRIPTS -->
     <script>
@@ -289,7 +254,12 @@
                 const headers = { 'Content-Type': 'application/json' };
                 if (this.user) headers['user-id'] = this.user.id;
                 const config = { method, headers }; if (data) config.body = JSON.stringify(data);
-                try { return await (await fetch(endpoint, config)).json(); } catch(e) { return { error: "Erro de rede" }; }
+                try { 
+                    const req = await fetch(endpoint, config);
+                    const res = await req.json();
+                    if (!req.ok && res.error) return { success: false, error: res.error }; // Captura os erros 500 corretamente
+                    return res;
+                } catch(e) { return { success: false, error: "Erro na conexão com o Servidor RPG." }; }
             },
             showView(v) { ['view-auth', 'view-chars', 'view-hub', 'view-game'].forEach(id => document.getElementById(id).classList.toggle('hidden', id !== v)); },
             toggleFicha() { document.getElementById('game-sidebar').classList.toggle('open'); document.getElementById('sidebar-overlay').classList.toggle('open'); }
@@ -306,191 +276,76 @@
             openPanel() { document.getElementById('view-admin').classList.remove('hidden'); this.load(); },
             closePanel() { document.getElementById('view-admin').classList.add('hidden'); },
             switchTab(t) { document.querySelectorAll('.admin-tab').forEach(e => e.classList.add('hidden')); document.getElementById(`admin-tab-${t}`).classList.remove('hidden'); },
-            
             async load() {
                 const s = await App.fetchAPI('/api/system/settings', null, 'GET'); 
                 document.getElementById('admin-ai-prompt').value = s.find(i=>i.key==='ai_prompt')?.value || '';
                 const savedModel = s.find(i=>i.key==='ai_model')?.value || 'llama3.2:latest';
-                
-                const selModel = document.getElementById('admin-ai-model');
-                selModel.innerHTML = '<option value="">Carregando modelos do Ollama...</option>';
+                const selModel = document.getElementById('admin-ai-model'); selModel.innerHTML = '<option value="">Carregando modelos do Ollama...</option>';
                 const modelsRes = await App.fetchAPI('/api/system/models', null, 'GET');
-                
                 selModel.innerHTML = '';
                 if (modelsRes && modelsRes.models && modelsRes.models.length > 0) {
-                    modelsRes.models.forEach(m => {
-                        const isSelected = (m.name === savedModel) ? 'selected' : '';
-                        const sizeGB = (m.size / 1024 / 1024 / 1024).toFixed(1);
-                        selModel.innerHTML += `<option value="${m.name}" ${isSelected}>${m.name} (${sizeGB} GB)</option>`;
-                    });
-                    if (!modelsRes.models.find(m => m.name === savedModel)) {
-                        selModel.innerHTML += `<option value="${savedModel}" selected>${savedModel} (Offline/Não encontrado)</option>`;
-                    }
-                } else {
-                    selModel.innerHTML = `<option value="${savedModel}" selected>${savedModel} (Ollama Indisponível)</option>`;
-                }
-                
-                const t = await App.fetchAPI('/api/system/traits', null, 'GET'); const tl = document.getElementById('admin-traits-list'); tl.innerHTML='';
-                Object.values(t.vantagens).forEach(v => tl.innerHTML += `<div class="flex justify-between items-center bg-gray-800 p-3 text-[10px] md:text-xs rounded-lg border border-gray-700"><span class="text-green-400 font-bold">[VANT] ${v.name}</span><button onclick="Admin.delTrait(${v.id})" class="text-red-500 hover:text-red-400 bg-gray-900 px-3 py-1 rounded"><i class="fa-solid fa-trash"></i></button></div>`);
-                Object.values(t.desvantagens).forEach(v => tl.innerHTML += `<div class="flex justify-between items-center bg-gray-800 p-3 text-[10px] md:text-xs rounded-lg border border-gray-700"><span class="text-red-400 font-bold">[DESV] ${v.name}</span><button onclick="Admin.delTrait(${v.id})" class="text-red-500 hover:text-red-400 bg-gray-900 px-3 py-1 rounded"><i class="fa-solid fa-trash"></i></button></div>`);
-                
-                const e = await App.fetchAPI('/api/system/enemies', null, 'GET'); const el = document.getElementById('admin-enemies-list'); el.innerHTML='';
-                e.forEach(en => el.innerHTML += `<div class="bg-gray-800 p-4 rounded-lg border border-red-900/50 flex justify-between items-start"><div><b class="text-red-400 text-sm uppercase block mb-2 border-b border-gray-700 pb-1">${en.name}</b><p class="text-[10px] text-gray-400 font-mono mb-1">PV:${en.pv} PM:${en.pm}</p><p class="text-[10px] text-gray-400 font-mono">F${en.f} H${en.h} R${en.r} A${en.a} PdF${en.pdf}</p><p class="text-[10px] text-yellow-500 mt-1">${en.traits || ''}</p></div><button onclick="Admin.delEnemy(${en.id})" class="text-gray-500 hover:text-red-500 active:scale-95 transition bg-gray-900 px-3 py-2 rounded"><i class="fa-solid fa-trash"></i></button></div>`);
+                    modelsRes.models.forEach(m => { const isSelected = (m.name === savedModel) ? 'selected' : ''; const sizeGB = (m.size / 1024 / 1024 / 1024).toFixed(1); selModel.innerHTML += `<option value="${m.name}" ${isSelected}>${m.name} (${sizeGB} GB)</option>`; });
+                    if (!modelsRes.models.find(m => m.name === savedModel)) selModel.innerHTML += `<option value="${savedModel}" selected>${savedModel} (Offline)</option>`;
+                } else selModel.innerHTML = `<option value="${savedModel}" selected>${savedModel} (Ollama Indisponível)</option>`;
+                const t = await App.fetchAPI('/api/system/traits', null, 'GET'); const tl = document.getElementById('admin-traits-list'); tl.innerHTML=''; Object.values(t.vantagens).forEach(v => tl.innerHTML += `<div class="flex justify-between items-center bg-gray-800 p-3 text-[10px] md:text-xs rounded-lg border border-gray-700"><span class="text-green-400 font-bold">[VANT] ${v.name}</span><button onclick="Admin.delTrait(${v.id})" class="text-red-500 hover:text-red-400 bg-gray-900 px-3 py-1 rounded"><i class="fa-solid fa-trash"></i></button></div>`); Object.values(t.desvantagens).forEach(v => tl.innerHTML += `<div class="flex justify-between items-center bg-gray-800 p-3 text-[10px] md:text-xs rounded-lg border border-gray-700"><span class="text-red-400 font-bold">[DESV] ${v.name}</span><button onclick="Admin.delTrait(${v.id})" class="text-red-500 hover:text-red-400 bg-gray-900 px-3 py-1 rounded"><i class="fa-solid fa-trash"></i></button></div>`);
+                const e = await App.fetchAPI('/api/system/enemies', null, 'GET'); const el = document.getElementById('admin-enemies-list'); el.innerHTML=''; e.forEach(en => el.innerHTML += `<div class="bg-gray-800 p-4 rounded-lg border border-red-900/50 flex justify-between items-start"><div><b class="text-red-400 text-sm uppercase block mb-2 border-b border-gray-700 pb-1">${en.name}</b><p class="text-[10px] text-gray-400 font-mono mb-1">PV:${en.pv} PM:${en.pm}</p><p class="text-[10px] text-gray-400 font-mono">F${en.f} H${en.h} R${en.r} A${en.a} PdF${en.pdf}</p><p class="text-[10px] text-yellow-500 mt-1">${en.traits || ''}</p></div><button onclick="Admin.delEnemy(${en.id})" class="text-gray-500 hover:text-red-500 active:scale-95 transition bg-gray-900 px-3 py-2 rounded"><i class="fa-solid fa-trash"></i></button></div>`);
             },
-
-            async saveSettings() { 
-                await App.fetchAPI('/api/admin/settings', {key: 'ai_prompt', value: document.getElementById('admin-ai-prompt').value}); 
-                await App.fetchAPI('/api/admin/settings', {key: 'ai_model', value: document.getElementById('admin-ai-model').value}); 
-                alert("Modelo e Prompt Gravados no Banco!"); 
-            },
-
+            async saveSettings() { await App.fetchAPI('/api/admin/settings', {key: 'ai_prompt', value: document.getElementById('admin-ai-prompt').value}); await App.fetchAPI('/api/admin/settings', {key: 'ai_model', value: document.getElementById('admin-ai-model').value}); alert("Gravado!"); },
             async addTrait() { await App.fetchAPI('/api/admin/traits', {type: document.getElementById('adm-trait-type').value, name: document.getElementById('adm-trait-name').value, cost: document.getElementById('adm-trait-cost').value, description: document.getElementById('adm-trait-desc').value}); this.load(); Game.init(); },
             async delTrait(id) { await App.fetchAPI(`/api/admin/traits/${id}`, null, 'DELETE'); this.load(); Game.init(); },
-            async addEnemy() {
-                const data = {
-                    name: document.getElementById('adm-en-name').value,
-                    f: document.getElementById('adm-en-f').value || 0,
-                    h: document.getElementById('adm-en-h').value || 0,
-                    r: document.getElementById('adm-en-r').value || 0,
-                    a: document.getElementById('adm-en-a').value || 0,
-                    pdf: document.getElementById('adm-en-pdf').value || 0,
-                    pv: document.getElementById('adm-en-pv').value || 1,
-                    pm: document.getElementById('adm-en-pm').value || 1,
-                    traits: document.getElementById('adm-en-traits').value,
-                    description: document.getElementById('adm-en-desc').value
-                };
-                if (!data.name) return alert("O monstro precisa de um nome!");
-                await App.fetchAPI('/api/admin/enemies', data);
-                this.load();
-                ['adm-en-name','adm-en-f','adm-en-h','adm-en-r','adm-en-a','adm-en-pdf','adm-en-pv','adm-en-pm','adm-en-traits','adm-en-desc'].forEach(id => document.getElementById(id).value = '');
-            },
+            async addEnemy() { const data = { name: document.getElementById('adm-en-name').value, f: document.getElementById('adm-en-f').value || 0, h: document.getElementById('adm-en-h').value || 0, r: document.getElementById('adm-en-r').value || 0, a: document.getElementById('adm-en-a').value || 0, pdf: document.getElementById('adm-en-pdf').value || 0, pv: document.getElementById('adm-en-pv').value || 1, pm: document.getElementById('adm-en-pm').value || 1, traits: document.getElementById('adm-en-traits').value, description: document.getElementById('adm-en-desc').value }; if (!data.name) return; await App.fetchAPI('/api/admin/enemies', data); this.load(); },
             async delEnemy(id) { await App.fetchAPI(`/api/admin/enemies/${id}`, null, 'DELETE'); this.load(); }
         };
 
         const Game = {
             newChar: { f: 0, h: 0, r: 0, a: 0, pdf: 0, vantagens: [], desvantagens: [] },
             async init() { App.rules = await App.fetchAPI('/api/system/traits', null, 'GET'); this.loadChars(); this.resetNewChar(); },
-            
-            resetNewChar() {
-                this.newChar = { f: 0, h: 0, r: 0, a: 0, pdf: 0, vantagens: [], desvantagens: [] };
-                ['f','h','r','a','pdf'].forEach(a => document.getElementById(`val-${a}`).innerText = '0');
-                document.getElementById('new-name').value = ''; document.getElementById('new-bio').value = '';
-                this.renderSelectedTraits(); this.updatePoints();
-            },
-
-            changeAttr(attr, amount) {
-                if(this.newChar[attr] + amount < 0) return;
-                this.newChar[attr] += amount;
-                document.getElementById(`val-${attr}`).innerText = this.newChar[attr];
-                this.updatePoints();
-            },
-
+            resetNewChar() { this.newChar = { f: 0, h: 0, r: 0, a: 0, pdf: 0, vantagens: [], desvantagens: [] }; ['f','h','r','a','pdf'].forEach(a => document.getElementById(`val-${a}`).innerText = '0'); this.renderSelectedTraits(); this.updatePoints(); },
+            changeAttr(attr, amount) { if(this.newChar[attr] + amount < 0) return; this.newChar[attr] += amount; document.getElementById(`val-${attr}`).innerText = this.newChar[attr]; this.updatePoints(); },
             openTraitModal(type) {
-                const list = document.getElementById('modal-traits-list'); list.innerHTML = '';
-                document.getElementById('modal-traits-title').innerText = type === 'vantagem' ? 'Escolher Vantagens' : 'Escolher Desvantagens';
-                const items = type === 'vantagem' ? App.rules.vantagens : App.rules.desvantagens;
-                const selected = type === 'vantagem' ? this.newChar.vantagens : this.newChar.desvantagens;
-                const color = type === 'vantagem' ? 'green' : 'red';
-
-                Object.values(items).forEach(r => {
-                    const isChecked = selected.includes(r.name);
-                    list.innerHTML += `
-                    <div class="bg-gray-800 p-4 rounded-lg border ${isChecked ? `border-${color}-500` : 'border-gray-700'} flex items-start gap-3 transition" onclick="Game.toggleTrait('${type}', '${r.name}')">
-                        <div class="mt-1 w-5 h-5 rounded border ${isChecked ? `bg-${color}-500 border-${color}-500` : 'border-gray-500'} flex items-center justify-center shrink-0">
-                            ${isChecked ? '<i class="fa-solid fa-check text-white text-xs"></i>' : ''}
-                        </div>
-                        <div>
-                            <b class="text-sm text-white uppercase block mb-1">${r.name} <span class="text-${color}-400">(${r.cost} pt)</span></b>
-                            <p class="text-[11px] text-gray-400 leading-snug">${r.description}</p>
-                        </div>
-                    </div>`;
-                });
+                const list = document.getElementById('modal-traits-list'); list.innerHTML = ''; document.getElementById('modal-traits-title').innerText = type === 'vantagem' ? 'Escolher Vantagens' : 'Escolher Desvantagens';
+                const items = type === 'vantagem' ? App.rules.vantagens : App.rules.desvantagens; const selected = type === 'vantagem' ? this.newChar.vantagens : this.newChar.desvantagens; const color = type === 'vantagem' ? 'green' : 'red';
+                Object.values(items).forEach(r => { const isChecked = selected.includes(r.name); list.innerHTML += `<div class="bg-gray-800 p-4 rounded-lg border ${isChecked ? `border-${color}-500` : 'border-gray-700'} flex items-start gap-3 transition" onclick="Game.toggleTrait('${type}', '${r.name}')"><div class="mt-1 w-5 h-5 rounded border ${isChecked ? `bg-${color}-500 border-${color}-500` : 'border-gray-500'} flex items-center justify-center shrink-0">${isChecked ? '<i class="fa-solid fa-check text-white text-xs"></i>' : ''}</div><div><b class="text-sm text-white uppercase block mb-1">${r.name} <span class="text-${color}-400">(${r.cost} pt)</span></b><p class="text-[11px] text-gray-400 leading-snug">${r.description}</p></div></div>`; });
                 document.getElementById('modal-traits').classList.remove('hidden');
             },
-
             closeTraitModal() { document.getElementById('modal-traits').classList.add('hidden'); },
-
-            toggleTrait(type, name) {
-                const arr = type === 'vantagem' ? this.newChar.vantagens : this.newChar.desvantagens;
-                const index = arr.indexOf(name);
-                if (index > -1) arr.splice(index, 1); else arr.push(name);
-                this.openTraitModal(type);
-                this.renderSelectedTraits();
-                this.updatePoints();
-            },
-
+            toggleTrait(type, name) { const arr = type === 'vantagem' ? this.newChar.vantagens : this.newChar.desvantagens; const index = arr.indexOf(name); if (index > -1) arr.splice(index, 1); else arr.push(name); this.openTraitModal(type); this.renderSelectedTraits(); this.updatePoints(); },
             renderSelectedTraits() {
                 const v = document.getElementById('chips-vantagens'); const d = document.getElementById('chips-desvantagens');
-                v.innerHTML = this.newChar.vantagens.length ? '' : '<span class="text-xs text-gray-600 italic">Nenhuma escolhida.</span>';
-                d.innerHTML = this.newChar.desvantagens.length ? '' : '<span class="text-xs text-gray-600 italic">Nenhuma escolhida.</span>';
+                v.innerHTML = this.newChar.vantagens.length ? '' : '<span class="text-xs text-gray-600 italic">Nenhuma escolhida.</span>'; d.innerHTML = this.newChar.desvantagens.length ? '' : '<span class="text-xs text-gray-600 italic">Nenhuma escolhida.</span>';
                 this.newChar.vantagens.forEach(n => v.innerHTML += `<span class="bg-green-900/40 text-green-400 border border-green-800 px-2 py-1 rounded text-[10px] font-bold uppercase flex items-center gap-1">${n} <i class="fa-solid fa-xmark cursor-pointer hover:text-white" onclick="Game.toggleTrait('vantagem', '${n}')"></i></span>`);
                 this.newChar.desvantagens.forEach(n => d.innerHTML += `<span class="bg-red-900/40 text-red-400 border border-red-800 px-2 py-1 rounded text-[10px] font-bold uppercase flex items-center gap-1">${n} <i class="fa-solid fa-xmark cursor-pointer hover:text-white" onclick="Game.toggleTrait('desvantagem', '${n}')"></i></span>`);
             },
-
-            updatePoints() {
-                let total = 5 - (this.newChar.f + this.newChar.h + this.newChar.r + this.newChar.a + this.newChar.pdf);
-                this.newChar.vantagens.forEach(n => total -= App.rules.vantagens[n].cost);
-                this.newChar.desvantagens.forEach(n => total -= App.rules.desvantagens[n].cost);
-                const d = document.getElementById('points-display'); d.innerText = `${total} PONTOS`; 
-                d.className = total < 0 ? "text-[10px] md:text-xs font-black text-red-500 bg-gray-900 px-3 py-1.5 rounded-lg border border-red-900 shadow-inner" : "text-[10px] md:text-xs font-black text-green-400 bg-gray-900 px-3 py-1.5 rounded-lg border border-gray-700 shadow-inner";
-                return total;
-            },
-
-            async loadChars() {
-                App.showView('view-chars'); this.updatePoints();
-                const chars = await App.fetchAPI(`/api/users/${App.user.id}/characters`, null, 'GET');
-                const list = document.getElementById('char-list'); 
-                list.innerHTML = chars.length ? '' : '<div class="text-center mt-6"><i class="fa-solid fa-ghost text-4xl text-gray-700 mb-2"></i><p class="text-xs text-gray-500 uppercase font-bold tracking-widest">Sem Heróis</p></div>';
-                chars.forEach(c => list.innerHTML += `<div class="bg-gray-900 p-4 rounded-lg mb-3 border border-gray-700 hover:border-rpg-primary cursor-pointer transition active:scale-95 shadow-md flex justify-between items-center" onclick="Hub.open(${c.id})"><div><h4 class="text-sm font-black text-white uppercase">${c.name}</h4><p class="text-[10px] text-rpg-primary font-bold uppercase tracking-widest mt-1">${c.nivel_nome}</p></div><i class="fa-solid fa-chevron-right text-gray-600"></i></div>`);
-            },
-
-            async createCharacter() {
-                if(this.updatePoints() < 0) return alert("Pontos insuficientes!");
-                const data = { user_id: App.user.id, name: document.getElementById('new-name').value, forca: this.newChar.f, habilidade: this.newChar.h, resistencia: this.newChar.r, armadura: this.newChar.a, poder_de_fogo: this.newChar.pdf, biografia: document.getElementById('new-bio').value, vantagens: this.newChar.vantagens.join(', '), desvantagens: this.newChar.desvantagens.join(', ') };
-                if ((await App.fetchAPI('/api/characters', data)).success) { this.loadChars(); this.resetNewChar(); }
-            }
+            updatePoints() { let total = 5 - (this.newChar.f + this.newChar.h + this.newChar.r + this.newChar.a + this.newChar.pdf); this.newChar.vantagens.forEach(n => total -= App.rules.vantagens[n].cost); this.newChar.desvantagens.forEach(n => total -= App.rules.desvantagens[n].cost); const d = document.getElementById('points-display'); d.innerText = `${total} PONTOS`; d.className = total < 0 ? "text-[10px] md:text-xs font-black text-red-500 bg-gray-900 px-3 py-1.5 rounded-lg border border-red-900 shadow-inner" : "text-[10px] md:text-xs font-black text-green-400 bg-gray-900 px-3 py-1.5 rounded-lg border border-gray-700 shadow-inner"; return total; },
+            async loadChars() { App.showView('view-chars'); this.updatePoints(); const chars = await App.fetchAPI(`/api/users/${App.user.id}/characters`, null, 'GET'); const list = document.getElementById('char-list'); list.innerHTML = chars.length ? '' : '<div class="text-center mt-6"><i class="fa-solid fa-ghost text-4xl text-gray-700 mb-2"></i><p class="text-xs text-gray-500 uppercase font-bold tracking-widest">Sem Heróis</p></div>'; chars.forEach(c => list.innerHTML += `<div class="bg-gray-900 p-4 rounded-lg mb-3 border border-gray-700 hover:border-rpg-primary cursor-pointer transition active:scale-95 shadow-md flex justify-between items-center" onclick="Hub.open(${c.id})"><div><h4 class="text-sm font-black text-white uppercase">${c.name}</h4><p class="text-[10px] text-rpg-primary font-bold uppercase tracking-widest mt-1">${c.nivel_nome}</p></div><i class="fa-solid fa-chevron-right text-gray-600"></i></div>`); },
+            async createCharacter() { if(this.updatePoints() < 0) return alert("Pontos insuficientes!"); const data = { user_id: App.user.id, name: document.getElementById('new-name').value, forca: this.newChar.f, habilidade: this.newChar.h, resistencia: this.newChar.r, armadura: this.newChar.a, poder_de_fogo: this.newChar.pdf, biografia: document.getElementById('new-bio').value, vantagens: this.newChar.vantagens.join(', '), desvantagens: this.newChar.desvantagens.join(', ') }; if ((await App.fetchAPI('/api/characters', data)).success) { this.loadChars(); this.resetNewChar(); } }
         };
 
         const Hub = {
-            async open(charId) {
-                App.showView('view-hub'); App.char = await App.fetchAPI(`/api/character/${charId}`, null, 'GET');
-                document.getElementById('hub-char-name').innerText = App.char.name;
-                const stories = await App.fetchAPI(`/api/characters/${charId}/stories`, null, 'GET');
-                const list = document.getElementById('hub-stories-list'); list.innerHTML = '';
-                stories.forEach(s => list.innerHTML += `<div class="bg-gray-800 p-4 rounded-lg border border-gray-700 hover:border-rpg-primary cursor-pointer flex justify-between items-center transition active:scale-95 shadow mb-2" onclick="Table.init(${s.id}, '${s.title}')"><span class="text-xs font-bold uppercase tracking-tight">${s.title}</span><div class="bg-gray-900 px-3 py-2 rounded"><i class="fa-solid fa-play text-rpg-primary"></i></div></div>`);
-                this.loadLores(); this.switchTab('select');
-            },
-            switchTab(t) {
-                document.getElementById('lore-tab-select').classList.toggle('hidden', t !== 'select');
-                document.getElementById('lore-tab-create').classList.toggle('hidden', t !== 'create');
-                document.getElementById('tab-btn-select').className = t === 'select' ? 'flex-1 bg-gray-600 text-white text-[10px] md:text-xs font-black py-3 rounded uppercase transition shadow' : 'flex-1 text-gray-400 text-[10px] md:text-xs font-black py-3 rounded uppercase transition hover:text-white bg-transparent';
-                document.getElementById('tab-btn-create').className = t === 'create' ? 'flex-1 bg-gray-600 text-white text-[10px] md:text-xs font-black py-3 rounded uppercase transition shadow' : 'flex-1 text-gray-400 text-[10px] md:text-xs font-black py-3 rounded uppercase transition hover:text-white bg-transparent';
-            },
-            async loadLores() {
-                App.lores = await App.fetchAPI(`/api/lores/${App.user.id}`, null, 'GET');
-                const sel = document.getElementById('lore-author'); sel.innerHTML = `<option value="system">SISTEMA (OFICIAIS)</option><option value="mine">MEUS CENÁRIOS</option>`;
-                for (const u in App.lores.community) sel.innerHTML += `<option value="comm_${u}">COMUNIDADE: ${u.toUpperCase()}</option>`;
-                this.updateDropdown();
-            },
-            updateDropdown() {
-                const aut = document.getElementById('lore-author').value; const sel = document.getElementById('lore-select'); sel.innerHTML = '';
-                let list = (aut === 'system') ? App.lores.system : (aut === 'mine' ? App.lores.mine : App.lores.community[aut.replace('comm_', '')] || []);
-                list.forEach(l => sel.innerHTML += `<option value="${l.id}">${l.title.toUpperCase()}</option>`);
-                this.previewLore();
-            },
-            previewLore() {
-                const aut = document.getElementById('lore-author').value, lid = document.getElementById('lore-select').value;
-                let list = (aut === 'system') ? App.lores.system : (aut === 'mine' ? App.lores.mine : App.lores.community[aut.replace('comm_', '')] || []);
-                const lore = list.find(l => l.id == lid); document.getElementById('lore-preview').innerHTML = lore ? lore.description : 'Selecione um cenário acima.';
-            },
-            async saveLore() {
-                const res = await App.fetchAPI('/api/lores', { user_id: App.user.id, title: document.getElementById('custom-lore-title').value, description: document.getElementById('custom-lore-desc').value, is_public: document.getElementById('custom-lore-public').checked });
-                if(res.success) { this.loadLores(); this.switchTab('select'); document.getElementById('custom-lore-title').value = ''; document.getElementById('custom-lore-desc').value = ''; }
-            },
-            async startStory() {
-                const t = document.getElementById('new-story-title').value.trim(); if(!t) return alert("A sua jornada precisa de um título!");
-                const r = await App.fetchAPI('/api/stories', { character_id: App.char.id, title: t, lore_inicial: document.getElementById('lore-preview').innerText });
-                if(r.success) Table.init(r.story_id, t);
+            async open(charId) { App.showView('view-hub'); App.char = await App.fetchAPI(`/api/character/${charId}`, null, 'GET'); document.getElementById('hub-char-name').innerText = App.char.name; const stories = await App.fetchAPI(`/api/characters/${charId}/stories`, null, 'GET'); const list = document.getElementById('hub-stories-list'); list.innerHTML = ''; stories.forEach(s => list.innerHTML += `<div class="bg-gray-800 p-4 rounded-lg border border-gray-700 hover:border-rpg-primary cursor-pointer flex justify-between items-center transition active:scale-95 shadow mb-2" onclick="Table.init(${s.id}, '${s.title}')"><span class="text-xs font-bold uppercase tracking-tight">${s.title}</span><div class="bg-gray-900 px-3 py-2 rounded"><i class="fa-solid fa-play text-rpg-primary"></i></div></div>`); this.loadLores(); this.switchTab('select'); },
+            switchTab(t) { document.getElementById('lore-tab-select').classList.toggle('hidden', t !== 'select'); document.getElementById('lore-tab-create').classList.toggle('hidden', t !== 'create'); document.getElementById('tab-btn-select').className = t === 'select' ? 'flex-1 bg-gray-600 text-white text-[10px] md:text-xs font-black py-3 rounded uppercase transition shadow' : 'flex-1 text-gray-400 text-[10px] md:text-xs font-black py-3 rounded uppercase transition hover:text-white bg-transparent'; document.getElementById('tab-btn-create').className = t === 'create' ? 'flex-1 bg-gray-600 text-white text-[10px] md:text-xs font-black py-3 rounded uppercase transition shadow' : 'flex-1 text-gray-400 text-[10px] md:text-xs font-black py-3 rounded uppercase transition hover:text-white bg-transparent'; },
+            async loadLores() { App.lores = await App.fetchAPI(`/api/lores/${App.user.id}`, null, 'GET'); const sel = document.getElementById('lore-author'); sel.innerHTML = `<option value="system">SISTEMA (OFICIAIS)</option><option value="mine">MEUS CENÁRIOS</option>`; for (const u in App.lores.community) sel.innerHTML += `<option value="comm_${u}">COMUNIDADE: ${u.toUpperCase()}</option>`; this.updateDropdown(); },
+            updateDropdown() { const aut = document.getElementById('lore-author').value; const sel = document.getElementById('lore-select'); sel.innerHTML = ''; let list = (aut === 'system') ? App.lores.system : (aut === 'mine' ? App.lores.mine : App.lores.community[aut.replace('comm_', '')] || []); list.forEach(l => sel.innerHTML += `<option value="${l.id}">${l.title.toUpperCase()}</option>`); this.previewLore(); },
+            previewLore() { const aut = document.getElementById('lore-author').value, lid = document.getElementById('lore-select').value; let list = (aut === 'system') ? App.lores.system : (aut === 'mine' ? App.lores.mine : App.lores.community[aut.replace('comm_', '')] || []); const lore = list.find(l => l.id == lid); document.getElementById('lore-preview').innerHTML = lore ? lore.description : 'Selecione um cenário acima.'; },
+            async saveLore() { const res = await App.fetchAPI('/api/lores', { user_id: App.user.id, title: document.getElementById('custom-lore-title').value, description: document.getElementById('custom-lore-desc').value, is_public: document.getElementById('custom-lore-public').checked }); if(res.success) { this.loadLores(); this.switchTab('select'); document.getElementById('custom-lore-title').value = ''; document.getElementById('custom-lore-desc').value = ''; } },
+            
+            // ENVIA A CHAVE AO CRIAR UMA HISTÓRIA
+            async startStory() { 
+                const t = document.getElementById('new-story-title').value.trim(); 
+                if(!t) return alert("A aventura precisa de um Título!"); 
+                const geminiKey = document.getElementById('new-story-gemini-key').value.trim();
+                
+                const r = await App.fetchAPI('/api/stories', { 
+                    character_id: App.char.id, 
+                    title: t, 
+                    lore_inicial: document.getElementById('lore-preview').innerText,
+                    gemini_key: geminiKey
+                }); 
+                
+                if(r.success) {
+                    document.getElementById('new-story-gemini-key').value = '';
+                    Table.init(r.story_id, t); 
+                }
             }
         };
 
@@ -498,100 +353,97 @@
             async init(sid, title) {
                 App.story = sid; App.showView('view-game'); document.getElementById('chat').innerHTML = ''; document.getElementById('game-story-title').innerText = title;
                 this.updateFicha(); this.updateContext();
-                
                 const h = await App.fetchAPI(`/api/story/${sid}/chat`, null, 'GET');
-                
-                if(!h.length) {
-                    this.printChat('system', 'O Mestre está estruturando o roteiro da sua campanha...');
-                    this.startAdventureIntro();
-                } else {
-                    h.forEach(m => this.printChat(m.role, m.content, m.dice_result));
+                if(!h.length) { this.startAdventureIntro(); } else { h.forEach(m => this.printChat(m.role, m.content, m.dice_result)); }
+            },
+            
+            // ADICIONA A FUNÇÃO DE MODIFICAR A CHAVE NO MEIO DO JOGO
+            async promptGeminiKey() {
+                const newKey = prompt("Usar a Nuvem:\nCole sua API Key do Google Gemini para usa-la nesta aventura.\n\nUsar Local:\nPara voltar a usar o Ollama Local, apenas apague o texto e dê OK vazío.");
+                if (newKey !== null) {
+                    const res = await App.fetchAPI(`/api/story/${App.story}/gemini`, { gemini_key: newKey.trim() });
+                    if (res.success) alert("Configuração de IA atualizada com sucesso para esta aventura!");
                 }
             },
+
             async updateFicha() {
                 App.char = await App.fetchAPI(`/api/character/${App.char.id}`, null, 'GET'); const c = App.char;
                 document.getElementById('game-char-name').innerText = c.name; document.getElementById('game-char-lvl-name').innerText = c.nivel_nome; document.getElementById('game-char-lvl-val').innerText = `Nível ${c.nivel_val}`;
                 document.getElementById('game-pv').innerText = c.pontos_vida; document.getElementById('game-pm').innerText = c.pontos_magia; document.getElementById('game-pe').innerText = c.pontos_experiencia;
                 document.getElementById('game-avail-pts').innerText = `${c.pontos_disponiveis} PTS`;
-                document.getElementById('game-f').innerText = c.forca; document.getElementById('game-h').innerText = c.habilidade; document.getElementById('game-r').innerText = c.resistencia; document.getElementById('game-a').innerText = c.armadura; document.getElementById('game-pdf').innerText = c.poder_de_fogo;
+                ['f','h','r','a','pdf'].forEach(attr => document.getElementById(`game-${attr}`).innerText = c[attr === 'poder_de_fogo' ? 'poder_de_fogo' : (attr === 'armadura' ? 'armadura' : (attr === 'resistencia' ? 'resistencia' : (attr === 'habilidade' ? 'habilidade' : 'forca')))]);
                 document.getElementById('game-vant').innerText = c.vantagens || '-'; document.getElementById('game-desv').innerText = c.desvantagens || '-';
                 document.getElementById('btn-evolve').disabled = c.pontos_experiencia < 10;
             },
             async evolve() { if((await App.fetchAPI('/api/character/evolve', {character_id: App.char.id})).success) this.updateFicha(); },
             async increaseAttr(a) { if((await App.fetchAPI('/api/character/increase-attribute', {character_id: App.char.id, attr: a})).success) this.updateFicha(); },
-            openShop() {
-                const m = document.getElementById('shop-modal'), l = document.getElementById('shop-list'); m.classList.remove('hidden'); l.innerHTML = '';
-                Object.values(App.rules.vantagens).forEach(r => l.innerHTML += `<div class="bg-gray-800 p-4 rounded-lg border border-gray-700 flex flex-col md:flex-row justify-between items-start md:items-center hover:border-rpg-primary transition gap-3"><div class="pr-0 md:pr-4"><b class="text-sm text-white uppercase block mb-1">${r.name} <span class="text-green-400">(${r.cost} pt)</span></b><p class="text-xs text-gray-400 leading-tight">${r.description}</p></div><button onclick="Table.buyTrait('${r.name}')" class="bg-green-600 px-5 py-3 md:py-2 rounded font-black uppercase active:scale-95 transition text-xs w-full md:w-auto shadow-lg shrink-0">Comprar</button></div>`);
-            },
+            openShop() { const m = document.getElementById('shop-modal'), l = document.getElementById('shop-list'); m.classList.remove('hidden'); l.innerHTML = ''; Object.values(App.rules.vantagens).forEach(r => l.innerHTML += `<div class="bg-gray-800 p-4 rounded-lg border border-gray-700 flex flex-col md:flex-row justify-between items-start md:items-center hover:border-rpg-primary transition gap-3"><div class="pr-0 md:pr-4"><b class="text-sm text-white uppercase block mb-1">${r.name} <span class="text-green-400">(${r.cost} pt)</span></b><p class="text-xs text-gray-400 leading-tight">${r.description}</p></div><button onclick="Table.buyTrait('${r.name}')" class="bg-green-600 px-5 py-3 md:py-2 rounded font-black uppercase active:scale-95 transition text-xs w-full md:w-auto shadow-lg shrink-0">Comprar</button></div>`); },
             closeShop() { document.getElementById('shop-modal').classList.add('hidden'); },
             async buyTrait(t) { if((await App.fetchAPI('/api/character/buy-trait', {character_id: App.char.id, traitName: t})).success) { this.updateFicha(); this.closeShop(); } },
             
             printChat(role, text, dice = null) {
-                const chat = document.getElementById('chat');
-                const div = document.createElement('div');
-                
+                const chat = document.getElementById('chat'); const div = document.createElement('div');
                 let fmt = text.replace(/\*\*(.*?)\*\*/g, '<b class="text-white">$1</b>').replace(/\n/g, '<br>');
                 if(role==='system') div.innerHTML = `<div class="text-center my-4"><span class="bg-gray-800 text-gray-400 text-[10px] md:text-xs px-4 py-2 rounded-full border border-gray-700 uppercase font-bold tracking-widest shadow block mx-auto w-max max-w-full truncate">${text}</span></div>`;
                 else if(role==='user') div.innerHTML = `<div class="flex justify-end my-3"><div class="bg-gray-800 border-l-2 border-blue-500 p-4 rounded-lg shadow-lg text-blue-50 max-w-[90%] md:max-w-[80%] text-sm shadow-md">${text}</div></div>`;
                 else div.innerHTML = `<div class="flex justify-start my-3"><div class="bg-rpg-panel border-l-2 border-rpg-primary p-5 rounded-lg border border-gray-800 max-w-[95%] md:max-w-[85%] shadow-xl">${dice ? `<div class="text-[10px] text-gray-500 mb-3 border-b border-gray-800 pb-2 font-mono uppercase tracking-widest font-bold"><i class="fa-solid fa-dice text-rpg-primary mr-1"></i> Rolagem: <span class="text-white">${dice}</span></div>` : ''}<p class="text-gray-300 text-sm leading-relaxed">${fmt}</p></div></div>`;
+                chat.appendChild(div); chat.scrollTop = chat.scrollHeight;
+            },
+
+            lockUI(text) {
+                document.getElementById('userAction').disabled = true; document.getElementById('btn-enviar').disabled = true;
+                document.getElementById('error-indicator').classList.add('hidden'); document.getElementById('typing-indicator').classList.remove('hidden');
+                document.querySelector('.loading-text').innerText = text;
+                const chatEl = document.getElementById('chat'); chatEl.scrollTop = chatEl.scrollHeight;
+            },
+            unlockUI() {
+                document.getElementById('userAction').disabled = false; document.getElementById('btn-enviar').disabled = false;
+                document.getElementById('typing-indicator').classList.add('hidden'); document.getElementById('userAction').focus();
+            },
+            
+            // EXIBE O ERRO QUE VEIO DO SERVIDOR NA TELA
+            showRefreshError(errorMsg) {
+                this.unlockUI();
+                document.getElementById('error-indicator').classList.remove('hidden');
                 
-                chat.appendChild(div);
-                chat.scrollTop = chat.scrollHeight;
+                // Exibe a mensagem de erro que veio do back-end (ex: Falha Gemini, API inválida, Timeout)
+                const errorDisplay = errorMsg || "A IA não respondeu a tempo ou falhou.";
+                document.getElementById('error-msg-text').innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1 text-red-500 text-sm"></i> ${errorDisplay}`;
+                
+                const btnRetry = document.getElementById('btn-retry');
+                btnRetry.innerText = "Recarregar Chat";
+                
+                btnRetry.onclick = async () => {
+                    btnRetry.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+                    const h = await App.fetchAPI(`/api/story/${App.story}/chat`, null, 'GET');
+                    const lastMsg = h[h.length - 1];
+                    if (lastMsg && lastMsg.role === 'ai') {
+                        document.getElementById('chat').innerHTML = ''; h.forEach(m => this.printChat(m.role, m.content, m.dice_result));
+                        document.getElementById('error-indicator').classList.add('hidden'); this.updateFicha(); this.updateContext();
+                    } else { btnRetry.innerText = 'Ainda gerando... Tentar de novo'; }
+                };
             },
             
             async startAdventureIntro() {
-                const btn = document.getElementById('btn-enviar');
-                const inp = document.getElementById('userAction');
-                const old = btn.innerHTML;
-                
-                inp.disabled = true;
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-lg"></i>';
-                document.getElementById('typing-indicator').classList.remove('hidden');
-                
+                this.lockUI("A Mente do Mestre está gerando o mundo...");
                 const r = await App.fetchAPI('/api/adventure/start', { character_id: App.char.id, story_id: App.story });
-                
-                inp.disabled = false;
-                btn.disabled = false;
-                btn.innerHTML = old;
-                document.getElementById('typing-indicator').classList.add('hidden');
-                
-                if(r.success) { 
-                    this.printChat('ai', r.narration); 
-                } else {
-                    this.printChat('system', 'Ocorreu um erro ao conectar com o modelo Ollama local.');
-                }
+                if(r.success) { this.unlockUI(); this.printChat('ai', r.narration); } 
+                else { this.showRefreshError(r.error); }
             },
 
             async sendAction() {
-                const inp = document.getElementById('userAction'); 
-                const act = inp.value.trim(); 
-                if(!act) return;
-                
-                this.printChat('user', act); 
-                inp.value = ''; 
-                const btn = document.getElementById('btn-enviar'); 
-                const old = btn.innerHTML;
-                
-                inp.disabled = true;
-                btn.disabled = true; 
-                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-lg"></i>'; 
-                document.getElementById('typing-indicator').classList.remove('hidden');
-                const chatEl = document.getElementById('chat');
-                chatEl.scrollTop = chatEl.scrollHeight;
+                const inp = document.getElementById('userAction'); const act = inp.value.trim(); if(!act) return;
+                this.printChat('user', act); inp.value = ''; this.lockUI("O Mestre está a escrever a sua jornada...");
                 
                 const r = await App.fetchAPI('/api/adventure/action', { character_id: App.char.id, story_id: App.story, user_action: act, usar_ataque_especial: document.getElementById('chk-especial').checked, usar_acerto_critico: document.getElementById('chk-critico').checked });
-                
-                inp.disabled = false;
-                btn.disabled = false; 
-                btn.innerHTML = old; 
-                document.getElementById('typing-indicator').classList.add('hidden');
-                document.getElementById('chk-especial').checked = false; 
-                document.getElementById('chk-critico').checked = false;
-                inp.focus(); 
-                
-                if(r.success) { this.printChat('ai', r.narration, `DADO: ${r.stats_update.dado} | FA: ${r.stats_update.fa}`); this.updateFicha(); this.updateContext(); }
-                else { this.printChat('system', 'Erro de conexão com o Ollama.'); }
+                if(r.success) { 
+                    this.unlockUI();
+                    document.getElementById('chk-especial').checked = false; document.getElementById('chk-critico').checked = false;
+                    this.printChat('ai', r.narration, `DADO: ${r.stats_update.dado} | FA: ${r.stats_update.fa}`); 
+                    this.updateFicha(); this.updateContext(); 
+                } else { 
+                    this.showRefreshError(r.error); 
+                }
             },
             async updateContext() {
                 const r = await App.fetchAPI(`/api/story/${App.story}/context-status`, null, 'GET');
@@ -599,33 +451,21 @@
             },
             async heal() { if((await App.fetchAPI('/api/adventure/recover', {character_id: App.char.id})).success) this.updateFicha(); },
 
-            // NOVA FUNÇÃO: ABRE O DIÁRIO DO MESTRE (ROTEIRO)
             async openDiary() {
                 document.getElementById('diary-modal').classList.remove('hidden');
                 const state = await App.fetchAPI(`/api/story/${App.story}/state`, null, 'GET');
-                
                 document.getElementById('diary-plot').innerText = state.main_plot || 'Nenhum enredo definido.';
                 document.getElementById('diary-obj').innerText = state.current_objective || 'Nenhum objetivo imediato.';
-                
-                const npcsContainer = document.getElementById('diary-npcs');
-                npcsContainer.innerHTML = '';
-                
+                const npcsContainer = document.getElementById('diary-npcs'); npcsContainer.innerHTML = '';
                 try {
                     const npcs = JSON.parse(state.npcs_json || '[]');
                     if(npcs.length === 0) npcsContainer.innerHTML = '<p class="text-xs text-gray-500 italic">Nenhum personagem encontrado ainda.</p>';
-                    
                     npcs.forEach(npc => {
                         let statusColor = 'text-gray-400';
                         if(npc.status && npc.status.toLowerCase().includes('morto')) statusColor = 'text-red-500 line-through';
                         if(npc.status && npc.status.toLowerCase().includes('aliado')) statusColor = 'text-green-400';
                         if(npc.status && npc.status.toLowerCase().includes('inimigo')) statusColor = 'text-red-400';
-
-                        npcsContainer.innerHTML += `
-                        <div class="bg-gray-800 p-3 rounded border border-gray-700">
-                            <b class="text-sm text-white block mb-1">${npc.name} <span class="text-[10px] ${statusColor} ml-2 uppercase font-black tracking-widest">[${npc.status || 'Desconhecido'}]</span></b>
-                            <span class="text-[10px] text-rpg-primary block mb-2 font-bold uppercase">${npc.role || 'NPC'}</span>
-                            <p class="text-xs text-gray-400">${npc.background || 'Sem histórico.'}</p>
-                        </div>`;
+                        npcsContainer.innerHTML += `<div class="bg-gray-800 p-3 rounded border border-gray-700"><b class="text-sm text-white block mb-1">${npc.name} <span class="text-[10px] ${statusColor} ml-2 uppercase font-black tracking-widest">[${npc.status || 'Desconhecido'}]</span></b><span class="text-[10px] text-rpg-primary block mb-2 font-bold uppercase">${npc.role || 'NPC'}</span><p class="text-xs text-gray-400">${npc.background || 'Sem histórico.'}</p></div>`;
                     });
                 } catch(e) { npcsContainer.innerHTML = '<p class="text-xs text-red-500">Erro ao carregar banco de dados de NPCs.</p>'; }
             }
